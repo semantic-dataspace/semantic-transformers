@@ -64,7 +64,7 @@ _RDF    = rdflib.RDF
 #
 # Who writes the column descriptions?  Exactly one of two places:
 #   1. The schema's own transform (e.g. dataset/timeseries/CSVW and every
-#      schema extending it, dataset/dsc).  The Transformer detects this: the
+#      schema extending it).  The Transformer detects this: the
 #      transform output already contains nodes of the pattern's column_type.
 #      It then adds nothing.  No setting is needed in the schema.
 #   2. Otherwise the Transformer adds them after the transform, using this
