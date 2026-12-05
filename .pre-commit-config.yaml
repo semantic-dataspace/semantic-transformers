@@ -4,10 +4,15 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v5.0.0
     hooks:
+      # Test fixtures under tests/data/ mimic real instrument exports byte for
+      # byte (trailing tabs, CRLF line endings); never rewrite them.
       - id: trailing-whitespace
+        exclude: ^tests/data/
       - id: end-of-file-fixer
+        exclude: ^tests/data/
       - id: mixed-line-ending
         args: [--fix=lf]
+        exclude: ^tests/data/
       - id: check-merge-conflict
       - id: check-yaml
         # Basic YAML parse check (yamllint does the deeper linting below)

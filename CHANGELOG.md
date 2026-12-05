@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`MappingParser`**: profile-driven parser for delimited time-series files.
+  Emits the simplified input of the `dataset/timeseries/CSVW` semantic schema
+  (column name, ontology class, QUDT quantity kind, QUDT unit), so any file
+  with a profile goes through `Transformer` → schema → SHACL. Supports a
+  fixed header row (`skip_rows`) or a marker line, units rows, comma decimals,
+  `encoding: auto` (UTF-8 with Latin-1 fallback) and `unit_from_file`, and
+  warns when a profile unit disagrees with the file's units row.
+  `MappingParser.from_manifest_config()` accepts the `dataset_parser` blocks
+  and JSON column mappings of existing `pipeline_manifest.json`
+  pipelines unchanged.
+- **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
+  package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
+  `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`.
+
 ### Changed
 
 - **`Transformer`**: no longer adds its time-series column descriptors when the

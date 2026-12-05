@@ -50,9 +50,10 @@ Repository = "https://github.com/Semantic-Dataspace/semantic-transformers"
 [tool.setuptools.packages.find]
 where = ["src"]
 
-# Only ship runtime data (JSON mappings); exclude docs and example files.
+# Only ship runtime data (JSON mappings, YAML mapping profiles); exclude docs and example files.
 [tool.setuptools.package-data]
 "semantic_transformers.parsers.characterization.tensile_test.testxpert_iii.de" = ["*.json"]
+"semantic_transformers" = ["profiles/*/*.yaml"]
 
 
 [tool.pytest.ini_options]

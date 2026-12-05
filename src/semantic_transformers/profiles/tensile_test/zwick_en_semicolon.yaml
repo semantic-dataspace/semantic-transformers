@@ -1,0 +1,37 @@
+# Mapping profile: ZwickRoell export with English labels.
+# Semicolon-separated, comma decimal, 16 metadata rows, then header + units row.
+name:        tensile_test/zwick_en_semicolon
+description: ZwickRoell export (en), semicolon separated, comma decimal
+format:      ZwickRoell TXT (en)
+
+file:
+  separator: ";"
+  decimal:   ","
+  encoding:  auto        # UTF-8, falling back to Latin-1
+  header:
+    skip_rows: 16
+  units_row: true
+
+columns:
+  Test time:
+    quantity_kind: Time
+    unit: s
+  Standard force:
+    quantity_kind: Force
+    unit: N
+  Nominal strain:
+    # TODO: define in knowledge-types terms.json or replace with a TTO class
+    class: https://w3id.org/dsms/experiment-workflow/EngineeringStrain
+    quantity_kind: Strain
+    unit: "%"
+  # FIXME (carried over unchanged from the original pipeline mapping):
+  # a column labelled "Force" annotated as stress in MPa, and "Strain" as
+  # displacement in mm.  Either the source template labels these columns
+  # unusually or the mapping is swapped.  Verify against the file's units row;
+  # MappingParser warns when the profile unit and the units row disagree.
+  Force:
+    quantity_kind: Stress
+    unit: MPa
+  Strain:
+    quantity_kind: Displacement
+    unit: mm

@@ -1,0 +1,28 @@
+Parameter 0;value 0;
+Parameter 1;value 1;
+Parameter 2;value 2;
+Parameter 3;value 3;
+Parameter 4;value 4;
+Parameter 5;value 5;
+Parameter 6;value 6;
+Parameter 7;value 7;
+Parameter 8;value 8;
+Parameter 9;value 9;
+Parameter 10;value 10;
+Parameter 11;value 11;
+Parameter 12;value 12;
+Parameter 13;value 13;
+Parameter 14;value 14;
+Parameter 15;value 15;
+Test time;Standard force;Nominal strain;Force;Strain
+s;N;%;MPa;mm
+0,000;0,000;0,000;0,000;0,000
+0,100;120,000;0,050;9,600;0,004
+0,200;240,000;0,100;19,200;0,008
+0,300;360,000;0,150;28,800;0,012
+0,400;480,000;0,200;38,400;0,016
+0,500;600,000;0,250;48,000;0,020
+0,600;720,000;0,300;57,600;0,024
+0,700;840,000;0,350;67,200;0,028
+0,800;960,000;0,400;76,800;0,032
+0,900;1080,000;0,450;86,400;0,036

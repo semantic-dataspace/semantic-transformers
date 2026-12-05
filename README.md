@@ -7,7 +7,9 @@ files and the [semantic-schemas](../semantic-schemas/) knowledge graph pipeline.
 
 ```text
 semantic-transformers/
-  src/semantic_transformers/   Python library (Transformer, QuickMapper, …)
+  src/semantic_transformers/   Python library (Transformer, MappingParser, QuickMapper, …)
+    profiles/                  Mapping profiles for time-series files, one YAML per source
+      <use_case>/<source>.yaml
     parsers/                   Machine-specific file parsers
       <domain>/                Mirrors the semantic-schemas folder structure
         <specialisation>/
@@ -30,7 +32,8 @@ semantic-transformers/
 | `ParseResult` | What every parser returns: simplified JSON + DataFrame |
 | `Transformer` | Runs parsing → JSONata transform → RDF graph |
 | `TransformResult` | What `Transformer.run()` returns: RDF graph + DataFrame |
-| `QuickMapper` | Turns any tabular file into RDF using a simple YAML mapping (no parser needed) |
+| `MappingParser` | Reads any delimited time-series file with a mapping profile; output feeds the `dataset/timeseries/CSVW` schema |
+| `QuickMapper` | Turns any tabular file into RDF using a simple YAML mapping (no parser, no schema) |
 
 ### 2. The parsers (`src/semantic_transformers/parsers/`)
 
@@ -40,6 +43,60 @@ Each parser targets a specific instrument model. The folder path mirrors the
 | Schema | Instrument | Import path |
 |---|---|---|
 | `characterization/tensile-test/TTO` | Zwick/Roell (testXpert III) | `semantic_transformers.parsers.characterization.tensile_test.testxpert_iii` |
+
+### 3. The mapping profiles (`src/semantic_transformers/profiles/`)
+
+Many time-series files (a tensile test curve, a sensor log, ...) are plain
+tables with a few header lines on top. They differ only in layout: where the
+column header is, the separator, the decimal mark, and the column names.
+Instead of a Python parser per layout, one general parser (`MappingParser`)
+reads them all, and a **mapping profile** describes each layout.
+
+A profile is a short YAML file. It says:
+
+- **how to read the file:** separator, decimal mark, encoding, where the
+  column header is (a fixed number of rows, or the line after a marker text),
+  and whether a units row follows;
+- **what each column measures:** QUDT quantity kind, unit, and optionally an
+  ontology class.
+
+```yaml
+name:        tensile_test/zwick_testxpert3_de
+description: ZwickRoell testXpert III export (de), quoted header + units row
+format:      ZwickRoell testXpert III TXT (de)
+file:
+  separator: "\t"
+  decimal:   "."
+  header:
+    skip_rows: 20
+  units_row: true
+columns:
+  Standardkraft:
+    quantity_kind: Force
+    unit: N
+```
+
+`MappingParser` writes this into the simplified input of the
+[`dataset/timeseries/CSVW`](https://github.com/semantic-dataspace/semantic-schemas/tree/main/schemas/dataset/timeseries/CSVW)
+schema, whose transform turns it into RDF. The full profile format is
+documented in the `mapping_parser.py` module docstring.
+
+**Built-in profiles** ship with the package, in
+`profiles/<use_case>/<source>.yaml`. `<use_case>` groups profiles by kind of
+measurement; `<source>` names the instrument and export layout (never a
+person, partner or project). `list_profiles()` lists them:
+
+| Profile | Source |
+|---|---|
+| `tensile_test/zwick_testxpert3_de` | ZwickRoell testXpert III export (de), 20 header rows + units row |
+| `tensile_test/zwick_legacy_de` | ZwickRoell legacy export (de), header after `Kanalbelegung`, comma decimal |
+| `tensile_test/zwick_en_semicolon` | ZwickRoell export (en), semicolon separated |
+
+**Your own profile** can live anywhere: `MappingParser.from_profile("path/to/my_profile.yaml")`.
+Add it to the built-in profiles (with a synthetic example file in
+`tests/data/` and a test) when others are likely to have the same layout.
+
+**Schema compatibility:** tested against `dataset/timeseries/CSVW` v0.2.0.
 
 ## Installation
 
@@ -84,7 +141,23 @@ jupyter lab semantic-schemas/schemas/characterization/tensile-test/TTO/docs/2_te
 
 Edit **Step 0** (one line, point to your file) and run all cells. Done.
 
-### Option B: you have a tabular file with no existing parser
+### Option B: you have a time-series file and want a dataset k-item
+
+Use `MappingParser` with a built-in profile, or write a profile for your
+source (a few lines of YAML, see
+[the mapping profiles](#3-the-mapping-profiles-srcsemantic_transformersprofiles)):
+
+```python
+from semantic_transformers import MappingParser, Transformer
+
+parser = MappingParser.from_profile("tensile_test/zwick_testxpert3_de")
+result = Transformer(
+    parser,
+    semantic_schema="semantic-schemas/schemas/dataset/timeseries/CSVW/",
+).run("my_test.TXT")
+```
+
+### Option C: you have a tabular file and only need quick RDF
 
 Use `QuickMapper`. Provide a short YAML that names the columns and points each
 one at an ontology class IRI:
