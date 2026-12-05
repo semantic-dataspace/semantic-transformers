@@ -21,7 +21,7 @@ columns:
     quantity_kind: Force
     unit: N
   Traversenweg absolut:
-    class: https://w3id.org/pmd/tto/TTO_0000013      # TTO v3: crosshead position
+    class: https://w3id.org/pmd/tto/TTO_0000013      # TTO v3: crosshead separation
     quantity_kind: Displacement
     unit: mm
   Standardweg:
@@ -29,7 +29,7 @@ columns:
     quantity_kind: Displacement
     unit: mm
   Breitenänderung:
-    class: https://w3id.org/pmd/tto/TTO_0000011      # TTO v3: width change
+    class: https://w3id.org/pmd/tto/TTO_0000011      # TTO v3: change of transverse dimension
     quantity_kind: Displacement
     unit: mm
   Dehnung:

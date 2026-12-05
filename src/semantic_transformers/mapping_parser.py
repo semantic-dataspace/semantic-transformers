@@ -16,6 +16,9 @@ Write a dedicated Python parser only when a file cannot be described this way
 
 Profile format
 --------------
+Full reference (every field, defaults, how to write a profile, rules for AI
+assistants): ``docs/4_mapping-profiles.md``.  In short:
+
 .. code-block:: yaml
 
     name:        tensile_test/zwick_testxpert3_de

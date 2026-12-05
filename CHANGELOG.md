@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
   package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
   `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`.
+- `docs/4_mapping-profiles.md`: reference for mapping profiles (when to use
+  a profile, a parser or `QuickMapper`; every field; writing a profile step by
+  step; naming and adding built-in profiles; rules for AI assistants).
+- `docs/5_timeseries-datasets.ipynb`: walkthrough from a file to validated
+  RDF, a SPARQL query across two file layouts, writing a profile, DSMS upload.
 
 ### Changed
 

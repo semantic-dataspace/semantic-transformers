@@ -78,8 +78,11 @@ columns:
 
 `MappingParser` writes this into the simplified input of the
 [`dataset/timeseries/CSVW`](https://github.com/semantic-dataspace/semantic-schemas/tree/main/schemas/dataset/timeseries/CSVW)
-schema, whose transform turns it into RDF. The full profile format is
-documented in the `mapping_parser.py` module docstring.
+schema, whose transform turns it into RDF. Every profile field, how to write
+a profile, and rules for AI assistants are in
+[Mapping profiles](docs/4_mapping-profiles.md); the
+[time-series notebook](docs/5_timeseries-datasets.ipynb) walks from a file to
+validated RDF.
 
 **Built-in profiles** ship with the package, in
 `profiles/<use_case>/<source>.yaml`. `<use_case>` groups profiles by kind of
@@ -144,8 +147,7 @@ Edit **Step 0** (one line, point to your file) and run all cells. Done.
 ### Option B: you have a time-series file and want a dataset k-item
 
 Use `MappingParser` with a built-in profile, or write a profile for your
-source (a few lines of YAML, see
-[the mapping profiles](#3-the-mapping-profiles-srcsemantic_transformersprofiles)):
+source (a few lines of YAML, see [Mapping profiles](docs/4_mapping-profiles.md)):
 
 ```python
 from semantic_transformers import MappingParser, Transformer
@@ -196,3 +198,5 @@ and development workflow instructions.
 - [Getting started](docs/1_getting-started.md): convert your first instrument file
 - [QuickMapper walkthrough](docs/3_quickstart-mapping.ipynb): turn any tabular file into RDF
 - [Adding a parser](docs/2_adding-a-parser.md): support a new instrument or handle file variants
+- [Mapping profiles](docs/4_mapping-profiles.md): describe a time-series file layout in YAML, no Python needed
+- [Time-series datasets walkthrough](docs/5_timeseries-datasets.ipynb): file → profile → RDF → SHACL → SPARQL → DSMS

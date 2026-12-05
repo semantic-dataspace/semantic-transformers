@@ -7,6 +7,10 @@ This guide covers two scenarios:
 - **Your instrument has a completely different file format**: write a new
   parser from scratch
 
+If your file is a single table under a header block and you only need its
+columns described (a time-series dataset), you may not need a parser at all:
+see [Mapping profiles](4_mapping-profiles.md).
+
 ---
 
 ## Scenario A: adapting an existing parser
