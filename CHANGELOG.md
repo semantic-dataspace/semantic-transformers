@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   step; naming and adding built-in profiles; rules for AI assistants).
 - `docs/5_timeseries-datasets.ipynb`: walkthrough from a file to validated
   RDF, a SPARQL query across two file layouts, writing a profile, DSMS upload.
+- `no-local-paths` pre-commit hook: rejects absolute local paths (home
+  directories, temporary and system folders, Windows drive paths) and
+  `file://` IRIs in any text file, including notebook outputs. CI now runs
+  all pre-commit hooks (new `lint` job in `.github/workflows/ci.yml`).
 
 ### Changed
 

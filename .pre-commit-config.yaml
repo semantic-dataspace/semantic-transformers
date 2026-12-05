@@ -41,3 +41,23 @@ repos:
     hooks:
       - id: markdownlint
         args: [--config, .markdownlint.yaml, --fix]
+
+  # ── Privacy: no paths from a developer's machine ─────────────────────────
+  # Docs, specs and notebook outputs (also full paths printed in output
+  # cells) must not reveal local user names or folder layouts.  Blocks
+  # absolute paths under home directories (/root, /home/<user>,
+  # /Users/<user>), common system locations (/tmp, /var, /private, /mnt,
+  # /media, /opt, /srv, /scratch, /workspace, /data, /usr/local, /usr/lib,
+  # /usr/bin), Windows drive paths (C:\...\) and file:/// IRIs, which
+  # appear when RDF is parsed without a base IRI.  Script shebang lines
+  # (#!/usr/bin/env) are allowed.  Fix: use relative paths, or pass a base
+  # IRI (e.g. https://example.org/) and re-run the notebook.
+  - repo: local
+    hooks:
+      - id: no-local-paths
+        name: No local machine paths (absolute paths, file:/// IRIs)
+        language: pygrep
+        # yamllint disable-line rule:line-length
+        entry: '(file:///|(?<![\w.!])/(?:root|home/[\w.-]+|Users/[\w.-]+|tmp|var|private|mnt|media|opt|srv|scratch|workspaces?|data|usr/local|usr/lib|usr/bin)/|(?<!\w)[A-Z]:\\{1,2}[\w .-]+\\)'
+        types: [text]
+        exclude: ^\.pre-commit-config\.yaml$
