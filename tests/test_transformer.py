@@ -180,3 +180,108 @@ def test_transformer_none_timeseries_is_allowed(schema_dir):
     result = transformer.run("ignored.csv")
 
     assert result.dataframe is None
+
+
+# ---------------------------------------------------------------------------
+# Who writes the column descriptions (see docs/2_adding-a-parser.md)
+# ---------------------------------------------------------------------------
+
+_CSVW = rdflib.Namespace("http://www.w3.org/ns/csvw#")
+
+# A transform that writes its own column node, like dataset/timeseries/CSVW.
+_TRANSFORM_WITH_COLUMNS = """{
+    "id": "test-run-1",
+    "type": "TestProcess",
+    "label": test_name,
+    "column": [{"id": "test-run-1-col-force", "type": "Column", "col_name": "force"}]
+}"""
+
+_CONTEXT_WITH_COLUMNS_YAML = _CONTEXT_YAML + """\
+  Column: 'http://www.w3.org/ns/csvw#Column'
+  column: {'@id': 'http://www.w3.org/ns/csvw#column', '@type': '@id'}
+  col_name: 'http://www.w3.org/ns/csvw#name'
+"""
+
+
+def _n_columns(graph) -> int:
+    return len(set(graph.subjects(rdflib.RDF.type, _CSVW.Column)))
+
+
+def test_transformer_adds_columns_when_transform_writes_none(schema_dir, mock_extraction):
+    """Characterization-style schema: the Transformer describes the columns."""
+    transformer = Transformer(
+        parser=MockParser(mock_extraction),
+        jsonata=schema_dir / "simplified" / "transform.jsonata",
+        oold_schema=schema_dir / "specs" / "schema.oold.yaml",
+    )
+    g = transformer.run("ignored.csv").graph
+    assert _n_columns(g) == 1
+    assert len(set(g.subjects(rdflib.RDF.type, _CSVW.Table))) == 1
+
+
+def test_transformer_skips_columns_when_transform_wrote_them(tmp_path, mock_extraction, caplog):
+    """CSVW-style schema: the transform describes the columns, the Transformer adds nothing."""
+    (tmp_path / "t.jsonata").write_text(_TRANSFORM_WITH_COLUMNS, encoding="utf-8")
+    (tmp_path / "s.yaml").write_text(_CONTEXT_WITH_COLUMNS_YAML, encoding="utf-8")
+    transformer = Transformer(
+        parser=MockParser(mock_extraction),
+        jsonata=tmp_path / "t.jsonata",
+        oold_schema=tmp_path / "s.yaml",
+    )
+    with caplog.at_level("INFO", logger="semantic_transformers.transformer"):
+        g = transformer.run("ignored.csv").graph
+    assert _n_columns(g) == 1                                        # only the transform's column
+    assert not set(g.subjects(rdflib.RDF.type, _CSVW.Table))         # no Transformer table
+    assert "already contains column descriptions" in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# semantic_schema= resolution: generated JSON preferred, YAML fallback
+# ---------------------------------------------------------------------------
+
+def test_semantic_schema_url_prefers_generated_json(monkeypatch, mock_extraction):
+    from semantic_transformers import transformer as tmod
+
+    base = "https://raw.githubusercontent.com/org/repo/main/schemas/x/Y/specs/"
+    files = {
+        base + "transform.simplified.jsonata": _TRANSFORM,
+        base + "schema.oold.generated.json": json.dumps(
+            {"@context": {"@base": "https://generated.example.org/", "id": "@id",
+                          "type": "@type", "TestProcess": "https://example.org/vocab/TestProcess"}}
+        ),
+        base + "schema.oold.yaml": _CONTEXT_YAML,
+        base + "schema.simplified.json": "{}",
+    }
+    monkeypatch.setattr(tmod, "_read_text", lambda src: files[str(src)])
+
+    t = Transformer(
+        parser=MockParser(mock_extraction),
+        semantic_schema="https://github.com/org/repo/tree/main/schemas/x/Y/",
+    )
+    assert t._base == "https://generated.example.org/"
+
+
+def test_semantic_schema_url_falls_back_to_yaml_on_404(monkeypatch, mock_extraction):
+    import urllib.error
+
+    from semantic_transformers import transformer as tmod
+
+    base = "https://raw.githubusercontent.com/org/repo/old-tag/schemas/x/Y/specs/"
+    files = {
+        base + "transform.simplified.jsonata": _TRANSFORM,
+        base + "schema.oold.yaml": _CONTEXT_YAML,
+        base + "schema.simplified.json": "{}",
+    }
+
+    def fake_read(src):
+        if str(src) not in files:
+            raise urllib.error.HTTPError(str(src), 404, "Not Found", None, None)
+        return files[str(src)]
+
+    monkeypatch.setattr(tmod, "_read_text", fake_read)
+
+    t = Transformer(
+        parser=MockParser(mock_extraction),
+        semantic_schema="https://github.com/org/repo/tree/old-tag/schemas/x/Y/",
+    )
+    assert t._base == "https://example.org/"

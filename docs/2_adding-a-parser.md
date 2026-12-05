@@ -178,6 +178,40 @@ class MyParser(SchemaAwareParser):
 The user sees none of this; they just write
 `Transformer(parser=MyParser(), semantic_schema=...)` as normal.
 
+#### Who writes the column descriptions
+
+For tabular data, only the column descriptions go into the knowledge graph
+(column name, unit, what the column measures). The numbers stay in the
+DataFrame. Exactly one of two places writes these descriptions, and the
+`Transformer` decides on every run which one:
+
+| The schema's transform... | Written by | Pattern | Example schemas |
+|---|---|---|---|
+| writes column nodes itself | the transform | defined by the schema; for new schemas the CSVW table schema (`csvw:tableSchema` → `csvw:Schema` → `csvw:column` → `csvw:Column`, with `qudt:hasUnit` and `obo:IAO_0000136` is about) | `dataset/timeseries/CSVW` and every schema extending it (e.g. `dataset/nanoindentation/PMDCo`), `dataset/dsc/*` |
+| writes no column nodes | the `Transformer`, after the transform, from `column_iris` and `column_units` | the schema's `timeseries_pattern` block, or the default (`csvw:Table` + `csvw:Column`, unit via `obo:IAO_0000039`) | `characterization/tensile-test/*`, `characterization/nanoindentation/*` |
+
+The rule: if the transform output already contains a node typed with the
+pattern's `column_type` (default `csvw:Column`), the `Transformer` adds
+nothing and logs an INFO message. Columns are therefore never described
+twice, and a schema author does not need to set anything.
+
+What this means for your parser:
+
+- **Target schema is a CSVW dataset schema** (`dataset/timeseries/CSVW` or a
+  schema extending it): put the column descriptions into
+  `simplified_json["columns"]` with the fields of that schema's
+  `schema.simplified.json` (`name`, `property_iri`, `quantity_kind`,
+  `unit_iri`). The transform writes them.
+- **Any other schema**: fill `column_iris` and `column_units`. The
+  `Transformer` writes them.
+- Filling both is fine, for example when a parser serves both kinds of
+  schema. `column_iris` and `column_units` are always returned in the
+  `TransformResult`, whether or not they were written to the graph.
+
+New schemas should use the CSVW column model (see the
+[semantic-schemas time-series dataset](https://github.com/semantic-dataspace/semantic-schemas/tree/main/schemas/dataset/timeseries/CSVW)).
+The `Transformer` step is kept for the existing characterization schemas.
+
 ### Step 4: create column_mapping.json
 
 ```json

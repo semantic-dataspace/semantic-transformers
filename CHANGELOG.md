@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- **`Transformer`**: no longer adds its time-series column descriptors when the
+  schema's transform has already written column nodes (nodes typed with the
+  pattern's `column_type`, default `csvw:Column`). Columns were otherwise
+  described twice for schemas such as `dataset/timeseries/CSVW`, which write
+  them in their own transform. Detected automatically; schemas need no
+  setting. An INFO message is logged when the step is skipped. See
+  "Who writes the column descriptions" in `docs/2_adding-a-parser.md`.
+- **`Transformer`**: reads `specs/schema.oold.generated.json` instead of
+  `specs/schema.oold.yaml` for `semantic_schema=` folders, for local paths
+  (if the file exists) and for GitHub URLs (falling back to the YAML on
+  HTTP 404). The generated file contains the `@context` merged from all
+  parent schemas, so CURIEs defined in a parent schema now resolve.
+- **testxpert_iii schema compatibility table** updated to reflect the
+  `semantic-schemas` v0.6.0 release: schema versions reset to `0.1.0`
+  (SemVer 0.x pre-release convention), and `characterization/tensile-test/PMDCo`
+  added as a second compatible schema alongside TTO.
+
 ## [0.4.0] - 2026-04-24
 
 ### Added
@@ -265,14 +286,7 @@ accept the new default).
 
 - Python 3.10+
 
-## [Unreleased]
-
-### Changed
-
-- **testxpert_iii schema compatibility table** updated to reflect the
-  `semantic-schemas` v0.6.0 release: schema versions reset to `0.1.0`
-  (SemVer 0.x pre-release convention), and `characterization/tensile-test/PMDCo`
-  added as a second compatible schema alongside TTO.
+## Roadmap
 
 ### Planned
 
