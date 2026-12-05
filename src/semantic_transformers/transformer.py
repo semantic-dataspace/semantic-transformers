@@ -67,9 +67,10 @@ _DEFAULT_TIMESERIES_PATTERN: dict = {
 }
 
 # Standard file paths relative to a schema folder root.
-_JSONATA_REL     = "specs/transform.simplified.jsonata"
-_OOLD_SCHEMA_REL = "specs/schema.oold.yaml"
-_INPUT_SCHEMA_REL = "specs/schema.simplified.json"
+_JSONATA_REL              = "specs/transform.simplified.jsonata"
+_OOLD_SCHEMA_REL          = "specs/schema.oold.yaml"
+_OOLD_SCHEMA_GENERATED_REL = "specs/schema.oold.generated.json"
+_INPUT_SCHEMA_REL         = "specs/schema.simplified.json"
 
 
 def _read_text(source: str | Path) -> str:
@@ -104,6 +105,12 @@ def _resolve_semantic_schema(
 
     Accepts either a local ``Path`` or a GitHub ``tree/`` URL string.
     Returns (jsonata, oold_schema, input_schema) as paths or URL strings.
+
+    For the OO-LD schema, the generated JSON (``schema.oold.generated.json``)
+    is preferred over the source YAML when it exists locally.  The generated
+    file contains the fully-expanded JSON-LD context (with all ``$ref``
+    prefixes merged in), which ensures CURIEs such as ``pmdco:`` and ``rdfs:``
+    resolve to their correct IRIs during JSON-LD expansion.
     """
     s = str(semantic_schema)
     if s.startswith("http://") or s.startswith("https://"):
@@ -114,9 +121,11 @@ def _resolve_semantic_schema(
             base + "/" + _INPUT_SCHEMA_REL,
         )
     p = Path(semantic_schema)
+    generated = p / _OOLD_SCHEMA_GENERATED_REL
+    oold = generated if generated.exists() else p / _OOLD_SCHEMA_REL
     return (
         p / _JSONATA_REL,
-        p / _OOLD_SCHEMA_REL,
+        oold,
         p / _INPUT_SCHEMA_REL,
     )
 
