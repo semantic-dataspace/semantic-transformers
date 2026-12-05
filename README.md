@@ -8,7 +8,7 @@ files and the [semantic-schemas](../semantic-schemas/) knowledge graph pipeline.
 ```text
 semantic-transformers/
   src/semantic_transformers/   Python library (Transformer, MappingParser, QuickMapper, …)
-    profiles/                  Mapping profiles for time-series files, one YAML per source
+    profiles/                  Mapping profiles (table layout + column descriptions), one YAML per source
       <use_case>/<source>.yaml
     parsers/                   Machine-specific file parsers
       <domain>/                Mirrors the semantic-schemas folder structure
@@ -17,8 +17,7 @@ semantic-transformers/
             parser.py          Language-agnostic parsing logic
             README.md          Quick-start, schema compatibility, and known limitations
             CHANGELOG.md       Schema compatibility history
-            <lang>/            One subfolder per export language (e.g. de/, en/)
-              column_mapping.json  Maps locale-specific column names to ontology IRIs and units
+            <lang>/            Older parsers only (testXpert III): column_mapping.json per export language
   docs/                        Guides for users and contributors
 ```
 
@@ -94,6 +93,7 @@ person, partner or project). `list_profiles()` lists them:
 | `tensile_test/zwick_testxpert3_de` | ZwickRoell testXpert III export (de), 20 header rows + units row |
 | `tensile_test/zwick_legacy_de` | ZwickRoell legacy export (de), header after `Kanalbelegung`, comma decimal |
 | `tensile_test/zwick_en_semicolon` | ZwickRoell export (en), semicolon separated |
+| `nanoindentation/anton_paar_nht_en` | Anton Paar NHT individual indent file (en); used by `AntonPaarNHTIndentParser` |
 
 **Your own profile** can live anywhere: `MappingParser.from_profile("path/to/my_profile.yaml")`.
 Add it to the built-in profiles (with a synthetic example file in

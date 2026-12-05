@@ -44,12 +44,16 @@ All three read tables. Pick by what you need:
 | You need | Use | Output |
 |---|---|---|
 | A dataset with described columns that validates against a schema (`dataset/timeseries/CSVW`), for a file that is one table under a header block | **`MappingParser` + profile** | DataFrame + simplified JSON for `dataset/timeseries/CSVW` |
-| Values from the header block in a domain schema (specimen, test conditions, results), several tables in one file, binary files, or files that must be combined | **A Python parser** (see [Adding a parser](2_adding-a-parser.md)) | Simplified JSON for a domain schema, e.g. `characterization/tensile-test/TTO` |
+| Values from the header block in a domain schema (specimen, test conditions, results), several tables in one file, binary files, or files that must be combined | **A Python parser** (see [Adding a parser](2_adding-a-parser.md)), which can read its table with a profile | Simplified JSON for a domain schema, e.g. `characterization/tensile-test/TTO` |
 | A quick look at a table as RDF, without a schema | **`QuickMapper`** (see [the quickstart notebook](3_quickstart-mapping.ipynb)) | RDF graph, not validated against a schema |
 
 A profile does **not** read values from the header block (specimen name,
 test speed, ...). If you need those in the knowledge graph, you need a
-parser.
+parser. The parser can still use a profile for the table: it reads the
+header block itself and passes the file to `MappingParser`. Example:
+`AntonPaarNHTIndentParser` reads the header and results of a nanoindentation
+file and uses the profile `nanoindentation/anton_paar_nht_en` for the
+load-displacement table.
 
 ---
 
@@ -263,6 +267,7 @@ Built-in profiles ship with the package in
 | `tensile_test/zwick_testxpert3_de` | ZwickRoell testXpert III export (de), 20 header rows + units row |
 | `tensile_test/zwick_legacy_de` | ZwickRoell legacy export (de), header after `Kanalbelegung`, comma decimal |
 | `tensile_test/zwick_en_semicolon` | ZwickRoell export (en), semicolon separated |
+| `nanoindentation/anton_paar_nht_en` | Anton Paar NHT individual indent file (en), table after `Measured values`, comma decimal; used by `AntonPaarNHTIndentParser` |
 
 **Naming.** `<use_case>` is the kind of measurement (`tensile_test`,
 `nanoindentation`, ...). `<source>` names the instrument or software and

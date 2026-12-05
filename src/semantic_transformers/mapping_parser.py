@@ -11,8 +11,11 @@ reading; everything that differs between sources lives in a **mapping profile**
 (a small YAML file).  Domain experts add a new source by writing a profile,
 not Python.
 
-Write a dedicated Python parser only when a file cannot be described this way
+A Python parser is needed when values from the header block must go into a
+domain schema, or when a file cannot be described this way
 (several tables in one file, two files that must be merged, binary formats).
+Such a parser can still read its table with a profile (see
+``AntonPaarNHTIndentParser``).
 
 Profile format
 --------------

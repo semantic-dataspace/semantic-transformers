@@ -19,9 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `MappingParser.from_manifest_config()` accepts the `dataset_parser` blocks
   and JSON column mappings of existing `pipeline_manifest.json`
   pipelines unchanged.
+- **Anton Paar NHT indent parser** (`AntonPaarNHTIndentParser`): emits
+  `columns` (name, EMMO class, QUDT quantity kind, QUDT unit) so
+  `dataset/nanoindentation/PMDCo` 0.2.0 writes the CSVW column model. The
+  load-displacement table is now read by `MappingParser` with the new
+  built-in profile `nanoindentation/anton_paar_nht_en`; another profile can
+  be passed to the parser. DataFrame columns keep the file's names (`Time`,
+  `Pd`, `Fn`, `FnRef`, `SegmentID`); `COLUMN_IRIS`, `COLUMN_UNITS` and the
+  parser's own table reader were removed. Parser README and schema
+  compatibility table added; the session parser is not yet
+  compatible with `characterization/nanoindentation/PMDCo` 0.2.0 (see its
+  README).
 - **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
   package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
-  `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`.
+  `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`,
+  `nanoindentation/anton_paar_nht_en`.
+- `docs/2_adding-a-parser.md`: new parsers read their table with a mapping
+  profile instead of a `<lang>/column_mapping.json`.
 - `docs/4_mapping-profiles.md`: reference for mapping profiles (when to use
   a profile, a parser or `QuickMapper`; every field; writing a profile step by
   step; naming and adding built-in profiles; rules for AI assistants).

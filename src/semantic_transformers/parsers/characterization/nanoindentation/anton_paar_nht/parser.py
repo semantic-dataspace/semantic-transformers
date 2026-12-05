@@ -24,7 +24,9 @@ Parser classes
 AntonPaarNHTIndentParser
     Implements the semantic_transformers Parser protocol for ONE individual TXT file.
     Produces a ParseResult matching the dataset/nanoindentation/PMDCo simplified schema.
-    Supply parent_experiment_iri and specimen_iri as **overrides to Transformer.run().
+    Supply specimen_iri as an override to Transformer.run().
+    The table is read by MappingParser with the built-in mapping profile
+    nanoindentation/anton_paar_nht_en, which also describes the columns.
 
 AntonPaarNHTSessionParser
     Implements the semantic_transformers Parser protocol for a session directory (or
@@ -40,34 +42,17 @@ import re
 import statistics
 from dataclasses import dataclass, field
 from datetime import datetime
-from io import StringIO
 from pathlib import Path
+from typing import Union
 
-import pandas as pd
 
+from semantic_transformers.mapping_parser import MappingParser
 from semantic_transformers.parser import ParseResult
 
+# Built-in mapping profile for the load-displacement table of an individual
+# indent file (profiles/nanoindentation/anton_paar_nht_en.yaml).
+DEFAULT_PROFILE = "nanoindentation/anton_paar_nht_en"
 
-# ---------------------------------------------------------------------------
-# EMMO / QUDT IRIs for load-displacement time-series columns
-# ---------------------------------------------------------------------------
-
-_NANOIND_NS = "https://w3id.org/emmo/domain/nanoindentation#"
-_QUDT_UNIT  = "http://qudt.org/vocab/unit/"
-
-COLUMN_IRIS: dict[str, str] = {
-    "Time (s)":  _NANOIND_NS + "EMMO_376c214e-95d7-58c9-b25a-9e95d89e85ea",
-    "Pd (um)":   _NANOIND_NS + "EMMO_ef4c77a5-c561-5edc-8bac-456c20e02ed1",
-    "Fn (mN)":   _NANOIND_NS + "EMMO_9a42c0cf-f0b5-52cd-b56d-5aa83d63688b",
-    "SegmentID": _NANOIND_NS + "EMMO_a45dfdb9-7459-4bb9-a712-8a24b85afd1d",
-}
-
-COLUMN_UNITS: dict[str, str] = {
-    "Time (s)":  _QUDT_UNIT + "SEC",
-    "Pd (um)":   _QUDT_UNIT + "MicroM",
-    "Fn (mN)":   _QUDT_UNIT + "MilliN",
-    "SegmentID": _QUDT_UNIT + "UNITLESS",
-}
 
 _CONTROL_MODE_MAP = {
     "constant strain rate loading": "Constant Strain Rate",
@@ -114,7 +99,6 @@ class IndentationResult:
     r2: float | None = None        # unloading fit R²
 
     warnings: list[str] = field(default_factory=list)
-    timeseries: pd.DataFrame = field(default_factory=pd.DataFrame)
 
     def is_valid(self) -> bool:
         """Return False if all scalar results are zero (failed indent)."""
@@ -247,41 +231,7 @@ def _parse_individual_block(text: str, index: int) -> IndentationResult:
 
     result.warnings = warnings
 
-    ts_start = text.find("Measured values\n")
-    if ts_start != -1:
-        result.timeseries = _parse_timeseries(text[ts_start + len("Measured values\n"):])
-
     return result
-
-
-def _parse_timeseries(text: str) -> pd.DataFrame:
-    lines = text.splitlines()
-    header_idx = None
-    for i, line in enumerate(lines):
-        if line.strip().startswith("Time"):
-            header_idx = i
-            break
-    if header_idx is None:
-        return pd.DataFrame()
-
-    data_lines = []
-    for line in lines[header_idx + 2:]:
-        line = line.strip()
-        if not line:
-            continue
-        if line.startswith("Indentation") or line.startswith("+") or line.startswith("Date:"):
-            break
-        data_lines.append(line.replace(",", "."))
-
-    if not data_lines:
-        return pd.DataFrame()
-
-    raw = "\t".join(["Time (s)", "Pd (um)", "Fn (mN)", "FnRef (mN)", "SegmentID"]) + "\n"
-    raw += "\n".join(data_lines)
-    try:
-        return pd.read_csv(StringIO(raw), sep="\t")
-    except Exception:
-        return pd.DataFrame()
 
 
 # ---------------------------------------------------------------------------
@@ -399,11 +349,27 @@ class AntonPaarNHTIndentParser:
     Parser for a single Anton Paar NHT TXT file (one indentation).
     Produces ParseResult matching dataset/nanoindentation/PMDCo simplified schema.
 
-    Supply parent_experiment_iri and specimen_iri as **overrides to Transformer.run().
+    The load-displacement table is read by MappingParser with a mapping
+    profile (default: the built-in ``nanoindentation/anton_paar_nht_en``),
+    which also describes its columns.  This class adds the header block and
+    the results.
+
+    Supply specimen_iri as an override to Transformer.run(); the parent
+    experiment is linked as a DSMS linked k-item, not as a schema field.
     dataset_name defaults to "Indent #NNN" and can also be overridden.
+
+    Parameters
+    ----------
+    profile:
+        Built-in profile name, path to a YAML profile, or a profile dict
+        (see docs/4_mapping-profiles.md).
     """
 
+    def __init__(self, profile: Union[str, Path, dict] = DEFAULT_PROFILE) -> None:
+        self.table_parser = MappingParser(profile)
+
     def parse(self, path: Path) -> ParseResult:
+        path = Path(path)
         _session, result = parse_individual_file(path)
 
         simplified: dict = {
@@ -423,15 +389,18 @@ class AntonPaarNHTIndentParser:
         if entries:
             simplified["results"] = entries
 
-        ts = None
-        if not result.timeseries.empty:
-            ts = result.timeseries.drop(columns=["FnRef (mN)"], errors="ignore")
+        # The table and its column descriptions come from the mapping profile.
+        # dataset/nanoindentation/PMDCo >= 0.2.0 writes the descriptions from
+        # simplified["columns"] in its own transform.
+        table = self.table_parser.parse(path)
+        if table.simplified_json.get("columns"):
+            simplified["columns"] = table.simplified_json["columns"]
 
         return ParseResult(
             simplified_json=simplified,
-            timeseries=ts,
-            column_iris=COLUMN_IRIS,
-            column_units=COLUMN_UNITS,
+            timeseries=table.timeseries,
+            column_iris=table.column_iris,
+            column_units=table.column_units,
         )
 
 

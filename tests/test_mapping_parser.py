@@ -8,6 +8,7 @@ import json
 import warnings
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import rdflib
 
@@ -31,6 +32,7 @@ def test_builtin_profiles_listed():
         "tensile_test/zwick_testxpert3_de",
         "tensile_test/zwick_legacy_de",
         "tensile_test/zwick_en_semicolon",
+        "nanoindentation/anton_paar_nht_en",
     } <= set(list_profiles())
 
 
@@ -40,6 +42,7 @@ BUILTIN_EXAMPLES = [
     ("tensile_test/zwick_testxpert3_de", "example_tensile_test.TXT", 82, 6),
     ("tensile_test/zwick_legacy_de", "example_zwick_legacy_de.txt", 10, 8),
     ("tensile_test/zwick_en_semicolon", "example_zwick_en_semicolon.txt", 10, 5),
+    ("nanoindentation/anton_paar_nht_en", "example_anton_paar_nht_en.txt", 8, 5),
 ]
 
 
@@ -54,7 +57,7 @@ def test_profile_parses_its_format_without_warnings(profile, file, n_rows, n_col
         result = MappingParser.from_profile(profile).parse(DATA / file)
     df = result.timeseries
     assert df.shape == (n_rows, n_cols)
-    assert all(str(t) == "float64" for t in df.dtypes)
+    assert all(pd.api.types.is_numeric_dtype(t) for t in df.dtypes)
     assert len(result.simplified_json["columns"]) == n_cols
     assert result.simplified_json["source_file"] == file
     assert result.simplified_json["dataset_name"] == Path(file).stem

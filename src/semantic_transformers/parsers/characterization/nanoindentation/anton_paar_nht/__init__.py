@@ -1,12 +1,11 @@
 """Anton Paar NHT nanoindentation parsers."""
 
 from .parser import (
+    DEFAULT_PROFILE,
     AntonPaarNHTIndentParser,
     AntonPaarNHTSessionParser,
     IndentationResult,
     NanoindentationSession,
-    COLUMN_IRIS,
-    COLUMN_UNITS,
     parse_individual_file,
     parse_individual_directory,
     parse_combined_file,
@@ -14,12 +13,11 @@ from .parser import (
 )
 
 __all__ = [
+    "DEFAULT_PROFILE",
     "AntonPaarNHTIndentParser",
     "AntonPaarNHTSessionParser",
     "IndentationResult",
     "NanoindentationSession",
-    "COLUMN_IRIS",
-    "COLUMN_UNITS",
     "parse_individual_file",
     "parse_individual_directory",
     "parse_combined_file",
