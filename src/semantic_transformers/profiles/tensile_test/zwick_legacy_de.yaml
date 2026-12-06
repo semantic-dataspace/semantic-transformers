@@ -1,0 +1,45 @@
+# Mapping profile: ZwickRoell legacy export, German (2022 and older).
+# Free-text header block ("Projektnummer: ...", "Probenquerschnitt: ..."), then a
+# line "Kanalbelegung:", a blank line, the column header (units in brackets) and
+# comma-decimal data rows with trailing tabs.  No separate units row.
+name:        tensile_test/zwick_legacy_de
+description: ZwickRoell legacy export (de), header after "Kanalbelegung", comma decimal
+format:      ZwickRoell legacy TXT (de)
+
+file:
+  separator: "\t"
+  decimal:   ","
+  encoding:  auto        # UTF-8, falling back to Latin-1
+  header:
+    marker: Kanalbelegung
+
+columns:
+  Zeit  1 - Standardmessrate [s]:
+    quantity_kind: Time
+    unit: s
+  Kraft [kN]:
+    quantity_kind: Force
+    unit: kN
+  Position [mm]:
+    # TODO: define in knowledge-types terms.json or replace with a TTO class
+    class: https://w3id.org/dsms/experiment-workflow/Position
+    quantity_kind: Displacement
+    unit: mm
+  Extensometerweg_längs [mm]:
+    quantity_kind: Displacement
+    unit: mm
+  Extensometerweg_quer [mm]:
+    # TODO: define in knowledge-types terms.json or replace with a TTO class
+    class: https://w3id.org/dsms/experiment-workflow/TransverseDisplacement
+    quantity_kind: Displacement
+    unit: mm
+  techn. Spannung [N/mm²]:
+    quantity_kind: Stress
+    unit: MPa
+  techn. Dehnung längs [-]:
+    quantity_kind: Strain
+    unit: UNITLESS
+  techn. Dehnung quer [-]:
+    # QUDT has no LateralStrain quantity kind; transverse strain is a Strain.
+    quantity_kind: Strain
+    unit: UNITLESS

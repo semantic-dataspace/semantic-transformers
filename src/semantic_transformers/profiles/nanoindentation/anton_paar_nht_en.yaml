@@ -1,0 +1,37 @@
+# Mapping profile: Anton Paar NHT³ nanoindentation, individual indent file (en).
+# Header block and results, then "Measured values", the column header and a
+# units row ([s], [um], [mN], []). Tab separated, comma decimal.
+# Example file: tests/data/example_anton_paar_nht_en.txt
+# Header metadata and results are read by AntonPaarNHTIndentParser, which
+# uses this profile for the table.
+name:        nanoindentation/anton_paar_nht_en
+description: Anton Paar NHT individual indent export (en), table after "Measured values"
+format:      Anton Paar NHT TXT
+
+file:
+  separator: "\t"
+  decimal:   ","
+  encoding:  auto        # UTF-8, falling back to Latin-1
+  header:
+    marker: Measured values
+  units_row: true
+
+columns:
+  Time:
+    class: https://w3id.org/emmo/domain/nanoindentation#EMMO_376c214e-95d7-58c9-b25a-9e95d89e85ea
+    quantity_kind: Time
+    unit: s
+  Pd:                    # penetration depth
+    class: https://w3id.org/emmo/domain/nanoindentation#EMMO_ef4c77a5-c561-5edc-8bac-456c20e02ed1
+    quantity_kind: Length
+    unit: um
+  Fn:                    # normal force
+    class: https://w3id.org/emmo/domain/nanoindentation#EMMO_9a42c0cf-f0b5-52cd-b56d-5aa83d63688b
+    quantity_kind: Force
+    unit: mN
+  FnRef:                 # reference normal force
+    quantity_kind: Force
+    unit: mN
+  SegmentID:             # phase of the indent: 0 approach ... 5 retraction
+    class: https://w3id.org/emmo/domain/nanoindentation#EMMO_a45dfdb9-7459-4bb9-a712-8a24b85afd1d
+    unit: UNITLESS

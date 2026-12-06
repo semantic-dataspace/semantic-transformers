@@ -5,6 +5,81 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **`MappingParser`**: profile-driven parser for delimited time-series files.
+  Emits the simplified input of the `dataset/timeseries/CSVW` semantic schema
+  (column name, ontology class, QUDT quantity kind, QUDT unit), so any file
+  with a profile goes through `Transformer` → schema → SHACL. Supports a
+  fixed header row (`skip_rows`) or a marker line, units rows, comma decimals,
+  `encoding: auto` (UTF-8 with Latin-1 fallback) and `unit_from_file`, and
+  warns when a profile unit disagrees with the file's units row.
+  `MappingParser.from_manifest_config()` accepts the `dataset_parser` blocks
+  and JSON column mappings of existing `pipeline_manifest.json`
+  pipelines unchanged.
+- **Anton Paar NHT indent parser** (`AntonPaarNHTIndentParser`): emits
+  `columns` (name, EMMO class, QUDT quantity kind, QUDT unit) so
+  `characterization/nanoindentation/PMDCo` 0.1.0 writes the CSVW column
+  model of the indentation's load-displacement dataset. The
+  load-displacement table is now read by `MappingParser` with the new
+  built-in profile `nanoindentation/anton_paar_nht_en`; another profile can
+  be passed to the parser. DataFrame columns keep the file's names (`Time`,
+  `Pd`, `Fn`, `FnRef`, `SegmentID`); `COLUMN_IRIS`, `COLUMN_UNITS` and the
+  parser's own table reader were removed. Parser README and schema
+  compatibility table added. The session parser
+  (`AntonPaarNHTSessionParser`, `parse_individual_directory`,
+  `parse_combined_file`) was removed: it was untested and did not fit
+  `characterization/nanoindentation/PMDCo`; it returns with that schema.
+  Result names follow ISO 14577: `EIT` is the `Indentation Modulus EIT`,
+  `E*` the `Plane Strain Modulus E*` and `Er` the `Reduced Modulus Er`
+  (were `Elastic Modulus EIT`, `Reduced Modulus E*` and
+  `Indentation Modulus Er`). Result units are read from the file; `S` and
+  `Ap` default to `mN/um` and `um2` (were `-`).
+- **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
+  package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
+  `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`,
+  `nanoindentation/anton_paar_nht_en`.
+- `docs/2_adding-a-parser.md`: new parsers read their table with a mapping
+  profile instead of a `<lang>/column_mapping.json`.
+- `docs/4_mapping-profiles.md`: reference for mapping profiles (when to use
+  a profile, a parser or `QuickMapper`; every field; writing a profile step by
+  step; naming and adding built-in profiles; rules for AI assistants).
+- `docs/5_timeseries-datasets.ipynb`: walkthrough from a file to validated
+  RDF, a SPARQL query across two file layouts, writing a profile, DSMS upload.
+- `no-local-paths` pre-commit hook: rejects absolute local paths (home
+  directories, temporary and system folders, Windows drive paths) and
+  `file://` IRIs in any text file, including notebook outputs. CI now runs
+  all pre-commit hooks (new `lint` job in `.github/workflows/ci.yml`).
+
+### Changed
+
+- **`Transformer`**: no longer adds its time-series column descriptors when the
+  schema's transform has already written column nodes (nodes typed with the
+  pattern's `column_type`, default `csvw:Column`). Columns were otherwise
+  described twice for schemas such as `dataset/timeseries/CSVW`, which write
+  them in their own transform. Detected automatically; schemas need no
+  setting. An INFO message is logged when the step is skipped. See
+  "Who writes the column descriptions" in `docs/2_adding-a-parser.md`.
+- **`Transformer`**: reads `specs/schema.oold.generated.json` instead of
+  `specs/schema.oold.yaml` for `semantic_schema=` folders, for local paths
+  (if the file exists) and for GitHub URLs (falling back to the YAML on
+  HTTP 404). The generated file contains the `@context` merged from all
+  parent schemas, so CURIEs defined in a parent schema now resolve.
+- **testxpert_iii schema compatibility table** updated to reflect the
+  `semantic-schemas` v0.6.0 release: schema versions reset to `0.1.0`
+  (SemVer 0.x pre-release convention), and `characterization/tensile-test/PMDCo`
+  added as a second compatible schema alongside TTO.
+
+### Fixed
+
+- `Transformer` and `QuickMapper` get the default graph of an
+  `rdflib.Dataset` through one helper that works with every rdflib
+  version: `default_graph` on rdflib 7.1 and newer, `default_context` on
+  older versions (where `default_graph` does not exist; on newer versions
+  `default_context` is deprecated).
+
 ## [0.4.0] - 2026-04-24
 
 ### Added
@@ -265,14 +340,7 @@ accept the new default).
 
 - Python 3.10+
 
-## [Unreleased]
-
-### Changed
-
-- **testxpert_iii schema compatibility table** updated to reflect the
-  `semantic-schemas` v0.6.0 release: schema versions reset to `0.1.0`
-  (SemVer 0.x pre-release convention), and `characterization/tensile-test/PMDCo`
-  added as a second compatible schema alongside TTO.
+## Roadmap
 
 ### Planned
 

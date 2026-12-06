@@ -144,12 +144,23 @@ Pre-commit hooks will run automatically before each commit:
 pre-commit run --all-files
 ```
 
-This checks:
+This checks (see `.pre-commit-config.yaml`):
 
-- Python code formatting (black)
-- Imports are sorted (isort)
-- YAML syntax (yamllint)
+- Trailing whitespace, end-of-file newline, LF line endings (test fixtures in
+  `tests/data/` are excluded: they keep the exact bytes of real exports)
+- No merge conflict markers
+- YAML syntax (check-yaml, yamllint)
 - Markdown style (markdownlint)
+- No paths from your machine (`no-local-paths`): absolute local paths (home
+  directories, temporary and system folders, Windows drive paths) and
+  `file://` IRIs are rejected in every text file, including notebook outputs,
+  because they reveal your user name and folder layout. Use relative paths,
+  or pass a base IRI such as `https://example.org/` when building RDF.
+
+CI runs all hooks on all files.
+
+Python formatting is not enforced by a hook. Follow the style of the
+surrounding code.
 
 If a hook fails, fix the issue and stage the changes:
 

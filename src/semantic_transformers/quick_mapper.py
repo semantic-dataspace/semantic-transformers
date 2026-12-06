@@ -85,7 +85,7 @@ from typing import Union
 import rdflib
 import yaml
 
-from .transformer import TransformResult
+from .transformer import TransformResult, _default_graph
 
 # ---------------------------------------------------------------------------
 # Namespaces
@@ -267,7 +267,7 @@ class QuickMapper:
         dataset_id = rdflib.URIRef(base + path.stem)
 
         g   = rdflib.Dataset()
-        ctx = g.default_graph
+        ctx = _default_graph(g)
 
         ctx.add((dataset_id, _RDF.type,   rdflib.URIRef(root_type)))
         ctx.add((dataset_id, _RDFS.label, rdflib.Literal(label)))

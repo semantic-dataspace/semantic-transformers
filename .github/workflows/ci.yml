@@ -7,6 +7,19 @@ on:
     branches: ["main"]
 
 jobs:
+  # All pre-commit hooks on all files, as in semantic-schemas.  Includes
+  # no-local-paths, which keeps paths from a developer's machine out of
+  # notebook outputs and docs.
+  lint:
+    name: Pre-commit hooks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: pre-commit/action@v3.0.1
+
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest

@@ -36,7 +36,9 @@ Usage: explicit paths (full control / non-standard layouts)
 from __future__ import annotations
 
 import json
+import logging
 import re
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -49,6 +51,8 @@ from jsonata.jsonata import Jsonata
 
 from .parser import Parser, ParseResult, SchemaAwareParser
 
+_log    = logging.getLogger(__name__)
+
 _OBI    = rdflib.Namespace("http://purl.obolibrary.org/obo/OBI_")
 _RDFS   = rdflib.RDFS
 _RDF    = rdflib.RDF
@@ -57,6 +61,15 @@ _RDF    = rdflib.RDF
 # used in TTO v3.0.0 reference data (S355_data_tto_pmdco3.ttl).  Each schema
 # may override this by providing a "timeseries_pattern" top-level key in its
 # schema.oold.yaml.
+#
+# Who writes the column descriptions?  Exactly one of two places:
+#   1. The schema's own transform (e.g. dataset/timeseries/CSVW and every
+#      schema extending it).  The Transformer detects this: the
+#      transform output already contains nodes of the pattern's column_type.
+#      It then adds nothing.  No setting is needed in the schema.
+#   2. Otherwise the Transformer adds them after the transform, using this
+#      pattern (e.g. characterization/tensile-test).
+# See docs/2_adding-a-parser.md, "Who writes the column descriptions".
 _DEFAULT_TIMESERIES_PATTERN: dict = {
     "container_type":      "http://www.w3.org/ns/csvw#Table",
     "column_predicate":    "http://www.w3.org/ns/csvw#column",
@@ -67,9 +80,22 @@ _DEFAULT_TIMESERIES_PATTERN: dict = {
 }
 
 # Standard file paths relative to a schema folder root.
-_JSONATA_REL     = "specs/transform.simplified.jsonata"
-_OOLD_SCHEMA_REL = "specs/schema.oold.yaml"
-_INPUT_SCHEMA_REL = "specs/schema.simplified.json"
+_JSONATA_REL              = "specs/transform.simplified.jsonata"
+_OOLD_SCHEMA_REL          = "specs/schema.oold.yaml"
+_OOLD_SCHEMA_GENERATED_REL = "specs/schema.oold.generated.json"
+_INPUT_SCHEMA_REL         = "specs/schema.simplified.json"
+
+
+def _default_graph(g: rdflib.Dataset) -> rdflib.Graph:
+    """Default graph of a Dataset, for every supported rdflib version.
+
+    rdflib 7.1 renamed ``Dataset.default_context`` to ``default_graph`` and
+    deprecated the old name; rdflib 7.0 and older only have
+    ``default_context``.
+    """
+    if hasattr(g, "default_graph"):
+        return g.default_graph
+    return g.default_context
 
 
 def _read_text(source: str | Path) -> str:
@@ -104,21 +130,49 @@ def _resolve_semantic_schema(
 
     Accepts either a local ``Path`` or a GitHub ``tree/`` URL string.
     Returns (jsonata, oold_schema, input_schema) as paths or URL strings.
+
+    For the OO-LD schema, the generated JSON (``schema.oold.generated.json``)
+    is preferred over the source YAML.  The generated file contains the
+    fully-expanded JSON-LD context (with all ``$ref`` prefixes merged in),
+    which ensures CURIEs such as ``pmdco:`` and ``rdfs:`` resolve to their
+    correct IRIs during JSON-LD expansion.  Locally it is used when it exists;
+    for URLs it is always returned, and ``_load_oold_schema`` falls back to the
+    YAML if the server answers 404 (e.g. an old tag without generated files).
     """
     s = str(semantic_schema)
     if s.startswith("http://") or s.startswith("https://"):
         base = _github_tree_to_raw(s)
         return (
             base + "/" + _JSONATA_REL,
-            base + "/" + _OOLD_SCHEMA_REL,
+            base + "/" + _OOLD_SCHEMA_GENERATED_REL,
             base + "/" + _INPUT_SCHEMA_REL,
         )
     p = Path(semantic_schema)
+    generated = p / _OOLD_SCHEMA_GENERATED_REL
+    oold = generated if generated.exists() else p / _OOLD_SCHEMA_REL
     return (
         p / _JSONATA_REL,
-        p / _OOLD_SCHEMA_REL,
+        oold,
         p / _INPUT_SCHEMA_REL,
     )
+
+
+def _load_oold_schema(source: str | Path) -> dict:
+    """
+    Load an OO-LD schema (YAML or the generated JSON; YAML parses both).
+
+    If *source* is a URL to ``schema.oold.generated.json`` that does not exist
+    (HTTP 404), the ``schema.oold.yaml`` next to it is loaded instead.
+    """
+    s = str(source)
+    try:
+        return yaml.safe_load(_read_text(source))
+    except urllib.error.HTTPError as err:
+        if err.code == 404 and s.endswith(_OOLD_SCHEMA_GENERATED_REL):
+            fallback = s[: -len(_OOLD_SCHEMA_GENERATED_REL)] + _OOLD_SCHEMA_REL
+            _log.info("%s not found, falling back to %s", s, fallback)
+            return yaml.safe_load(_read_text(fallback))
+        raise
 
 
 @dataclass
@@ -245,7 +299,7 @@ class Transformer:
             )
 
         self._transform_src = _read_text(jsonata)
-        raw = yaml.safe_load(_read_text(oold_schema))
+        raw = _load_oold_schema(oold_schema)
         self._context = raw["@context"]
         self._base    = self._context.get("@base", "")
         self._timeseries_pattern: dict = {
@@ -325,10 +379,18 @@ class Transformer:
         )
 
         # ── Timeseries descriptor triples ─────────────────────────────
+        # Skipped when the schema's transform already described the columns
+        # (see _transform_wrote_columns), so they are never written twice.
         if parsed.timeseries is not None and parsed.column_iris:
-            test_iri = self._resolve_test_iri(g, oold_doc)
-            if test_iri:
-                self._add_timeseries_nodes(g, test_iri, parsed)
+            if self._transform_wrote_columns(g):
+                _log.info(
+                    "Transform output already contains column descriptions; "
+                    "not adding the Transformer's time-series descriptors."
+                )
+            else:
+                test_iri = self._resolve_test_iri(g, oold_doc)
+                if test_iri:
+                    self._add_timeseries_nodes(g, test_iri, parsed)
 
         return TransformResult(
             graph        = g,
@@ -362,6 +424,21 @@ class Transformer:
                 return s
         return None
 
+    def _transform_wrote_columns(self, g: rdflib.Dataset) -> bool:
+        """
+        True if the transform output already contains column descriptions.
+
+        Schemas such as ``dataset/timeseries/CSVW`` (and every schema that
+        extends it) write the column descriptions in their own transform.
+        Adding the Transformer's descriptors on top would describe every
+        column twice, in two different patterns.  Detecting this here means a
+        schema author does not have to remember any setting: if the transform
+        writes nodes of the pattern's ``column_type`` (default
+        ``csvw:Column``), the Transformer adds nothing.
+        """
+        col_type = rdflib.URIRef(self._timeseries_pattern["column_type"])
+        return any(True for _ in g.quads((None, _RDF.type, col_type, None)))
+
     def _add_timeseries_nodes(
         self,
         g: rdflib.Dataset,
@@ -373,6 +450,9 @@ class Transformer:
         descriptor node per measurement column.  Only semantic annotations
         (class IRIs, units) go into the graph — numeric values stay in the
         DataFrame.
+
+        Only called when the transform did not write column descriptions
+        itself (see ``_transform_wrote_columns``).
 
         The RDF pattern is read from ``self._timeseries_pattern``, which is
         populated from the ``timeseries_pattern`` key in the schema's
@@ -393,7 +473,7 @@ class Transformer:
                 obo:IAO_0000039 <unit_iri> .        # when a unit applies
         """
         p   = self._timeseries_pattern
-        ctx = g.default_graph
+        ctx = _default_graph(g)
 
         container_type  = rdflib.URIRef(p["container_type"])
         col_pred        = rdflib.URIRef(p["column_predicate"])
