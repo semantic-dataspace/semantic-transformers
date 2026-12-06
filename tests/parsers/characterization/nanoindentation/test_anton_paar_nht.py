@@ -56,6 +56,26 @@ def test_settings_from_header_block():
     assert (result.x_pos, result.y_pos, result.z_pos) == (0.0, 0.0, 1.234)
 
 
+def test_result_names_follow_iso_14577_and_units_come_from_file(tmp_path):
+    f = tmp_path / "Indent #001.TXT"
+    text = FIXTURE.read_text(encoding="utf-8").replace(
+        "Fmax = 50,00 mN\n",
+        "Fmax = 50,00 mN\nE* = 86,04 GPa\nEr = 80,00 GPa\n"
+        "S = 0,123 mN/µm\nAp = 12,5 µm²\nhc = 1650 nm\n",
+    )
+    f.write_text(text, encoding="utf-8")
+    results = {
+        r["name"]: (r["value"], r["unit"])
+        for r in AntonPaarNHTIndentParser().parse(f).simplified_json["results"]
+    }
+    assert results["Indentation Modulus EIT"] == (78.3, "GPa")
+    assert results["Plane Strain Modulus E*"] == (86.04, "GPa")
+    assert results["Reduced Modulus Er"] == (80.0, "GPa")
+    assert results["Contact Stiffness S"] == (0.123, "mN/um")
+    assert results["Projected Contact Area Ap"] == (12.5, "um2")
+    assert results["Contact Depth hc"] == (1650.0, "nm")
+
+
 def test_indent_index_from_file_name(tmp_path):
     f = tmp_path / "Indent #007.TXT"
     shutil.copy(FIXTURE, f)

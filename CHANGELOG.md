@@ -31,6 +31,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`AntonPaarNHTSessionParser`, `parse_individual_directory`,
   `parse_combined_file`) was removed: it was untested and did not fit
   `characterization/nanoindentation/PMDCo`; it returns with that schema.
+  Result names follow ISO 14577: `EIT` is the `Indentation Modulus EIT`,
+  `E*` the `Plane Strain Modulus E*` and `Er` the `Reduced Modulus Er`
+  (were `Elastic Modulus EIT`, `Reduced Modulus E*` and
+  `Indentation Modulus Er`). Result units are read from the file; `S` and
+  `Ap` default to `mN/um` and `um2` (were `-`).
 - **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
   package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
   `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`,

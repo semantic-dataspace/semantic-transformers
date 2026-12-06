@@ -54,9 +54,9 @@ class IndentationResult:
     timestamp: datetime | None = None
 
     hit: float | None = None       # indentation hardness [GPa]
-    eit: float | None = None       # indentation elastic modulus [GPa]
-    e_star: float | None = None    # reduced modulus (plane-strain) [GPa]
-    er: float | None = None        # Oliver-Pharr Er [GPa]
+    eit: float | None = None       # indentation modulus EIT (ISO 14577) [GPa]
+    e_star: float | None = None    # plane strain modulus E* = EIT / (1 - vs²) [GPa]
+    er: float | None = None        # reduced modulus Er of the contact [GPa]
     hvit: float | None = None      # Vickers equivalent [HV]
 
     fmax: float | None = None      # max force [mN]
@@ -77,6 +77,7 @@ class IndentationResult:
     epsilon: float | None = None   # geometry factor
     r2: float | None = None        # unloading fit R²
 
+    units: dict[str, str] = field(default_factory=dict)  # field name -> unit as in the file
     warnings: list[str] = field(default_factory=list)
 
 
@@ -194,6 +195,8 @@ def _parse_individual_block(text: str, index: int) -> IndentationResult:
             key = m.group("key").strip()
             if key in _KEY_MAP:
                 setattr(result, _KEY_MAP[key], _parse_eu_float(m.group("value")))
+                if m.group("unit"):
+                    result.units[_KEY_MAP[key]] = m.group("unit").strip()
 
         rit_m = _RE_RIT.search(line)
         if rit_m:
@@ -225,30 +228,61 @@ def parse_individual_file(path: Path) -> tuple[NanoindentationSession, Indentati
 # Parser protocol implementations
 # ---------------------------------------------------------------------------
 
+# Unit spellings in the export -> unit codes of dataset/nanoindentation/PMDCo.
+_UNIT_CODES = {
+    "GPa": "GPa", "MPa": "MPa", "mN": "mN", "um": "um", "nm": "nm",
+    "um2": "um2", "nm2": "nm2", "mN/um": "mN/um", "uJ": "uJ", "nJ": "nJ",
+    "%": "%", "-": "-", "s": "s", "Hz": "Hz", "1/s": "1/s",
+}
+
+
+def _unit_code(unit: str) -> str:
+    """Normalise a unit as written in the export (µm², [mN/µm]) to a unit code.
+
+    Units the schema does not know are returned as written, so that input
+    validation reports them instead of the parser guessing.
+    """
+    u = unit.strip().strip("[]").strip()
+    u = u.replace("µ", "u").replace("μ", "u").replace("²", "2").replace("^2", "2")
+    return _UNIT_CODES.get(u, u)
+
+
 def _result_entries(result: IndentationResult) -> list[dict]:
-    pairs: list[tuple[str, float | None, str]] = [
-        ("Hardness HIT",                  result.hit,       "GPa"),
-        ("Elastic Modulus EIT",           result.eit,       "GPa"),
-        ("Reduced Modulus E*",            result.e_star,    "GPa"),
-        ("Indentation Modulus Er",        result.er,        "GPa"),
-        ("Vickers Equivalent HVIT",       result.hvit,      "-"),
-        ("Maximum Force Fmax",            result.fmax,      "mN"),
-        ("Maximum Depth hmax",            result.hmax,      "um"),
-        ("Contact Depth hc",              result.hc,        "um"),
-        ("Residual Depth hr",             result.hr,        "um"),
-        ("Plastic Depth hp",              result.hp,        "um"),
-        ("Contact Stiffness S",           result.stiffness, "-"),
-        ("Projected Contact Area Ap",     result.ap,        "-"),
-        ("Elastic Work Welast",           result.welast,    "uJ"),
-        ("Plastic Work Wplast",           result.wplast,    "uJ"),
-        ("Total Work Wtotal",             result.wtotal,    "uJ"),
-        ("Elastic Work Ratio nIT",        result.nit,       "%"),
-        ("Reverse Indentation Ratio RIT", result.rit,       "%"),
-        ("Loading Exponent m",            result.m,         "-"),
-        ("Geometry Factor Epsilon",       result.epsilon,   "-"),
-        ("Fit Quality R2",                result.r2,        "-"),
+    """Results of one indent, named as in dataset/nanoindentation/PMDCo.
+
+    Names follow ISO 14577. The unit is taken from the file; the unit given
+    here is used only when the file has none.
+    """
+    rows: list[tuple[str, str, str]] = [
+        ("Hardness HIT",                  "hit",       "GPa"),
+        ("Indentation Modulus EIT",       "eit",       "GPa"),
+        ("Plane Strain Modulus E*",       "e_star",    "GPa"),
+        ("Reduced Modulus Er",            "er",        "GPa"),
+        ("Vickers Equivalent HVIT",       "hvit",      "-"),
+        ("Maximum Force Fmax",            "fmax",      "mN"),
+        ("Maximum Depth hmax",            "hmax",      "um"),
+        ("Contact Depth hc",              "hc",        "um"),
+        ("Residual Depth hr",             "hr",        "um"),
+        ("Plastic Depth hp",              "hp",        "um"),
+        ("Contact Stiffness S",           "stiffness", "mN/um"),
+        ("Projected Contact Area Ap",     "ap",        "um2"),
+        ("Elastic Work Welast",           "welast",    "uJ"),
+        ("Plastic Work Wplast",           "wplast",    "uJ"),
+        ("Total Work Wtotal",             "wtotal",    "uJ"),
+        ("Elastic Work Ratio nIT",        "nit",       "%"),
+        ("Reverse Indentation Ratio RIT", "rit",       "%"),
+        ("Loading Exponent m",            "m",         "-"),
+        ("Geometry Factor Epsilon",       "epsilon",   "-"),
+        ("Fit Quality R2",                "r2",        "-"),
     ]
-    return [{"name": n, "value": v, "unit": u} for n, v, u in pairs if v is not None]
+    entries = []
+    for name, attr, default_unit in rows:
+        value = getattr(result, attr)
+        if value is None:
+            continue
+        unit = _unit_code(result.units[attr]) if attr in result.units else default_unit
+        entries.append({"name": name, "value": value, "unit": unit})
+    return entries
 
 
 class AntonPaarNHTIndentParser:

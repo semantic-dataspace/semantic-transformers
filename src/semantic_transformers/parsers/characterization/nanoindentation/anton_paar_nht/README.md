@@ -73,10 +73,27 @@ also translates these would need changes there too.
 | `Date:` and `Time:` | `timestamp` | `DD.MM.YYYY HH:MM:SS` → ISO 8601 |
 | `X position`, `Y position` | `x_position`, `y_position` | mm; not written to RDF (see Known limitations) |
 | Warning lines (`hc out of …`, `Warning …`) | `analysis_warnings` | joined with line breaks |
-| `HIT`, `EIT`, `E*`, `Er`, `HVIT`, `Fmax`, `hmax`, `S`, `hc`, `hr`, `hp`, `Ap`, `Welast`, `Wplast`, `Wtotal`, `nIT`, `RIT`, `m`, `Epsilon`, `R2` | `results[]` (`name`, `value`, `unit`) | only results present in the file |
+| `HIT`, `EIT`, `E*`, `Er`, `HVIT`, `Fmax`, `hmax`, `S`, `hc`, `hr`, `hp`, `Ap`, `Welast`, `Wplast`, `Wtotal`, `nIT`, `RIT`, `m`, `Epsilon`, `R2` | `results[]` (`name`, `value`, `unit`) | only results present in the file; names and units see the next section |
 | `Time`, `Pd`, `Fn`, `FnRef`, `SegmentID` columns | `columns[]` | from the mapping profile, see the next section |
 
 `specimen_iri` is not in the file; pass it to `Transformer.run()`.
+
+## Result names and units
+
+Result names follow ISO 14577 and match the result classes of the DSMS
+nanoindentation vocabulary used by `dataset/nanoindentation/PMDCo`:
+
+| Exported | Result name | Meaning |
+|---|---|---|
+| `EIT` | `Indentation Modulus EIT` | indentation modulus of the test piece |
+| `E*` | `Plane Strain Modulus E*` | EIT / (1 - νs²), νs the Poisson's ratio of the test piece |
+| `Er` | `Reduced Modulus Er` | combined modulus of indenter and test piece in contact |
+
+The unit is taken from the result line of the file (`S = 0,123 mN/µm` gives
+`mN/um`; `µ` becomes `u`, `²` becomes `2`). A unit the schema does not know
+is passed on as written, so input validation reports it. Only when the file
+gives no unit, the parser uses the usual one: GPa for moduli and hardness,
+mN, µm, `mN/um` for `S`, `um2` for `Ap`, µJ, % or `-`.
 
 ## Mapped time-series columns
 
@@ -125,9 +142,6 @@ schema field.
 
 ## Known limitations
 
-- **Units of two results.** `Contact Stiffness S` and `Projected Contact Area Ap`
-  are emitted with unit `-` (unitless). Stiffness is normally a force per
-  length (mN/µm) and the area an area (µm²); check against a real export.
 - **Stage position.** `x_position` and `y_position` are emitted but not
   written to RDF by `dataset/nanoindentation/PMDCo` 0.2.0 (no agreed PMDCo
   pattern yet).
