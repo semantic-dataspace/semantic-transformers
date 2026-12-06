@@ -3,13 +3,9 @@ Anton Paar NHT nanoindentation file parser + semantic_transformers Parser implem
 
 File format
 -----------
-Anton Paar NHT3 exports TXT files with European decimal notation (comma = decimal).
-Two formats are supported:
-
-  Individual indent file: one indentation per file (from the 'individual files/' folder)
-  Combined session file:  N indentation blocks concatenated (instrument session export)
-
-Both formats use UTF-8 with Latin-1 fallback.
+Anton Paar NHT3 exports TXT files with European decimal notation (comma = decimal),
+UTF-8 with Latin-1 fallback. This module reads the individual indent file: one
+indentation per file (from the 'individual files/' folder).
 
 Segment IDs in the time-series:
   0 = pre-contact (approach)
@@ -27,24 +23,15 @@ AntonPaarNHTIndentParser
     Supply specimen_iri as an override to Transformer.run().
     The table is read by MappingParser with the built-in mapping profile
     nanoindentation/anton_paar_nht_en, which also describes the columns.
-
-AntonPaarNHTSessionParser
-    Implements the semantic_transformers Parser protocol for a session directory (or
-    combined TXT file).
-    Produces a ParseResult matching the characterization/nanoindentation/PMDCo
-    simplified schema (experiment-level summary; timeseries is None).
-    Supply specimen_iri and experiment_name as **overrides to Transformer.run().
 """
 
 from __future__ import annotations
 
 import re
-import statistics
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Union
-
 
 from semantic_transformers.mapping_parser import MappingParser
 from semantic_transformers.parser import ParseResult
@@ -52,14 +39,6 @@ from semantic_transformers.parser import ParseResult
 # Built-in mapping profile for the load-displacement table of an individual
 # indent file (profiles/nanoindentation/anton_paar_nht_en.yaml).
 DEFAULT_PROFILE = "nanoindentation/anton_paar_nht_en"
-
-
-_CONTROL_MODE_MAP = {
-    "constant strain rate loading": "Constant Strain Rate",
-    "depth-controlled":             "Depth-controlled",
-    "load-controlled":              "Load-controlled",
-    "oscillating":                  "Oscillating (CSM)",
-}
 
 
 # ---------------------------------------------------------------------------
@@ -99,11 +78,6 @@ class IndentationResult:
     r2: float | None = None        # unloading fit R²
 
     warnings: list[str] = field(default_factory=list)
-
-    def is_valid(self) -> bool:
-        """Return False if all scalar results are zero (failed indent)."""
-        scalars = [self.hit, self.eit, self.hmax, self.fmax]
-        return any(v is not None and v != 0.0 for v in scalars)
 
 
 @dataclass
@@ -260,52 +234,6 @@ def parse_individual_file(path: Path) -> tuple[NanoindentationSession, Indentati
     return session, result
 
 
-def parse_individual_directory(directory: Path) -> NanoindentationSession:
-    files = sorted(directory.glob("*.TXT"), key=lambda p: (
-        int(m.group(1)) if (m := re.search(r"#\s*(\d+)\.TXT$", p.name, re.IGNORECASE)) else 0
-    ))
-    if not files:
-        raise FileNotFoundError(f"No TXT files found in {directory}")
-    session, _ = parse_individual_file(files[0])
-    session.indentations = []
-    for f in files:
-        _, result = parse_individual_file(f)
-        session.indentations.append(result)
-    for r in session.indentations:
-        if r.timestamp:
-            session.date = r.timestamp.date().isoformat()
-            break
-    return session
-
-
-def parse_combined_file(path: Path) -> NanoindentationSession:
-    text = _read_text(path)
-    raw_blocks = re.split(r"(?=^Indentation\s*$)", text, flags=re.MULTILINE)
-    raw_blocks = [b for b in raw_blocks if b.strip().startswith("Indentation")]
-    if not raw_blocks:
-        raw_blocks = [text]
-    session = NanoindentationSession()
-    results: list[IndentationResult] = []
-    for i, block in enumerate(raw_blocks, start=1):
-        results.append(_parse_individual_block(block, index=i))
-    if results:
-        r0 = results[0]
-        session.instrument_sn    = getattr(r0, "_instrument_sn", None)
-        session.control_mode     = getattr(r0, "_control_mode", None)
-        session.max_depth        = getattr(r0, "_max_depth", None)
-        session.min_depth        = getattr(r0, "_min_depth", None)
-        session.loading_rate     = getattr(r0, "_loading_rate", None)
-        session.hold_time        = getattr(r0, "_hold_time", None)
-        session.acquisition_rate = getattr(r0, "_acquisition_rate", None)
-        session.analysis_method  = getattr(r0, "_analysis_method", None)
-        session.unload_fit_range = getattr(r0, "_unload_fit_range", None)
-        session.poisson_ratio    = getattr(r0, "poisson_ratio", None)
-        if r0.timestamp:
-            session.date = r0.timestamp.date().isoformat()
-    session.indentations = results
-    return session
-
-
 # ---------------------------------------------------------------------------
 # Parser protocol implementations
 # ---------------------------------------------------------------------------
@@ -334,14 +262,6 @@ def _result_entries(result: IndentationResult) -> list[dict]:
         ("Fit Quality R2",                result.r2,        "-"),
     ]
     return [{"name": n, "value": v, "unit": u} for n, v, u in pairs if v is not None]
-
-
-def _safe_mean(vals: list[float]) -> float | None:
-    return statistics.mean(vals) if vals else None
-
-
-def _safe_stdev(vals: list[float]) -> float | None:
-    return statistics.stdev(vals) if len(vals) >= 2 else None
 
 
 class AntonPaarNHTIndentParser:
@@ -401,74 +321,4 @@ class AntonPaarNHTIndentParser:
             timeseries=table.timeseries,
             column_iris=table.column_iris,
             column_units=table.column_units,
-        )
-
-
-class AntonPaarNHTSessionParser:
-    """
-    Parser for an Anton Paar NHT session: a directory of individual TXT files
-    OR a combined session TXT file.
-    Produces ParseResult matching characterization/nanoindentation/PMDCo simplified
-    schema (experiment-level summary; timeseries is None).
-
-    Supply specimen_iri and experiment_name as **overrides to Transformer.run().
-    """
-
-    def parse(self, path: Path) -> ParseResult:
-        if path.is_dir():
-            session = parse_individual_directory(path)
-            name_default = path.name
-        else:
-            session = parse_combined_file(path)
-            name_default = path.stem
-
-        valid = [r for r in session.indentations if r.is_valid()]
-        hits  = [r.hit  for r in valid if r.hit  is not None]
-        eits  = [r.eit  for r in valid if r.eit  is not None]
-        hmaxs = [r.hmax for r in valid if r.hmax is not None]
-
-        summary: list[dict] = []
-        for name, value, unit in [
-            ("Mean Hardness HIT",            _safe_mean(hits),        "GPa"),
-            ("Std Dev Hardness HIT",         _safe_stdev(hits),       "GPa"),
-            ("Mean Elastic Modulus EIT",     _safe_mean(eits),        "GPa"),
-            ("Std Dev Elastic Modulus EIT",  _safe_stdev(eits),       "GPa"),
-            ("Mean Maximum Depth hmax",      _safe_mean(hmaxs),       "um"),
-            ("Number of Valid Indentations", float(len(valid)),        "-"),
-        ]:
-            if value is not None:
-                summary.append({"name": name, "value": value, "unit": unit})
-
-        control_mode: str | None = None
-        if session.control_mode:
-            key = session.control_mode.lower().strip()
-            control_mode = _CONTROL_MODE_MAP.get(key, session.control_mode)
-
-        simplified: dict = {"experiment_name": name_default}
-        if session.date:
-            simplified["test_date"] = session.date + "T00:00:00"
-        if session.instrument_sn:
-            simplified["instrument_serial"] = session.instrument_sn
-        if control_mode:
-            simplified["control_mode"] = control_mode
-        if session.analysis_method:
-            simplified["analysis_method"] = session.analysis_method
-        if session.max_depth is not None:
-            simplified["max_depth"] = session.max_depth
-        if session.loading_rate is not None:
-            simplified["loading_rate"] = session.loading_rate
-        if session.hold_time is not None:
-            simplified["hold_time"] = session.hold_time
-        if session.acquisition_rate is not None:
-            simplified["acquisition_rate"] = session.acquisition_rate
-        if session.poisson_ratio is not None:
-            simplified["poisson_ratio"] = session.poisson_ratio
-        if summary:
-            simplified["summary_results"] = summary
-
-        return ParseResult(
-            simplified_json=simplified,
-            timeseries=None,
-            column_iris={},
-            column_units={},
         )

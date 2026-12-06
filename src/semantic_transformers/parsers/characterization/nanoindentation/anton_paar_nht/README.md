@@ -1,19 +1,21 @@
 # Parser: Anton Paar NHT (nanoindentation)
 
-Reads Anton Paar NHT nanoindentation TXT exports and produces a `ParseResult`
-ready to be fed into a `Transformer`. Two parsers:
+Reads an Anton Paar NHT individual indent file (TXT export) and produces a
+`ParseResult` ready to be fed into a `Transformer`.
 
 | Parser | Input | Target schema |
 |---|---|---|
 | `AntonPaarNHTIndentParser` | One individual indent file | `dataset/nanoindentation/PMDCo` |
-| `AntonPaarNHTSessionParser` | A folder of individual files, or a combined session file | `characterization/nanoindentation/PMDCo` |
+
+A parser for a whole session (a folder of indent files or a combined session
+file, for `characterization/nanoindentation/PMDCo`) will be added together
+with that schema.
 
 ## Schema compatibility
 
 | Parser | Schema | Version | Tested |
 |---|---|---|---|
 | `AntonPaarNHTIndentParser` | `dataset/nanoindentation/PMDCo` | **0.2.0** | 2026-12-05 |
-| `AntonPaarNHTSessionParser` | `characterization/nanoindentation/PMDCo` | 0.2.0 | 2026-12-05, **fails** (see Known limitations) |
 
 Update the version and date here whenever you re-test against a newer schema release.
 For the full compatibility history see [CHANGELOG.md](CHANGELOG.md).
@@ -35,9 +37,6 @@ export folder; the indent number is read from a file name ending in
 | Header block | `NHT S/N`, `Date:` and `Time:`, stage position (`X position: … mm`, also Y, Z), control mode, `Method`, `Max depth`, `Acquisition rate`, `Pause` and other settings |
 | Results | One line per result, e.g. `HIT = 1,45 GPa`; `RIT` as `RIT a/b/c = value` |
 | `Measured values` | Marker line, then the column header (`Time`, `Pd`, `Fn`, `FnRef`, `SegmentID`), a units row, and tab-separated data rows |
-
-**Combined session file**: the same blocks for all indents of a session,
-each starting with a line `Indentation`.
 
 `SegmentID` in the data marks the phase of the indent: 0 approach,
 1 initiation, 2 loading, 3 hold at peak, 4 unloading, 5 retraction.
@@ -65,7 +64,7 @@ add a profile. The header labels (`Date:`, `X position`, `Max depth`, …) are
 read with English patterns in [parser.py](parser.py), so a language that
 also translates these would need changes there too.
 
-## Mapped metadata fields (indent parser)
+## Mapped metadata fields
 
 | Exported value | Simplified JSON field | Notes |
 |---|---|---|
@@ -126,11 +125,6 @@ schema field.
 
 ## Known limitations
 
-- **Session parser does not fit its schema.** `AntonPaarNHTSessionParser`
-  emits `max_depth` and `acquisition_rate`, which
-  `characterization/nanoindentation/PMDCo` 0.2.0 does not accept, so
-  `Transformer.run()` fails input validation. Either the schema gains these
-  fields or the parser drops them.
 - **Units of two results.** `Contact Stiffness S` and `Projected Contact Area Ap`
   are emitted with unit `-` (unitless). Stiffness is normally a force per
   length (mN/µm) and the area an area (µm²); check against a real export.

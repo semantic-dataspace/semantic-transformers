@@ -27,9 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   be passed to the parser. DataFrame columns keep the file's names (`Time`,
   `Pd`, `Fn`, `FnRef`, `SegmentID`); `COLUMN_IRIS`, `COLUMN_UNITS` and the
   parser's own table reader were removed. Parser README and schema
-  compatibility table added; the session parser is not yet
-  compatible with `characterization/nanoindentation/PMDCo` 0.2.0 (see its
-  README).
+  compatibility table added. The session parser
+  (`AntonPaarNHTSessionParser`, `parse_individual_directory`,
+  `parse_combined_file`) was removed: it was untested and did not fit
+  `characterization/nanoindentation/PMDCo`; it returns with that schema.
 - **Mapping profiles** in `semantic_transformers/profiles/` (shipped as
   package data), listed by `list_profiles()`: `tensile_test/zwick_testxpert3_de`,
   `tensile_test/zwick_legacy_de`, `tensile_test/zwick_en_semicolon`,
