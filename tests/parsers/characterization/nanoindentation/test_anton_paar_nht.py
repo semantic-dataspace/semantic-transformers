@@ -8,7 +8,7 @@ nanoindentation/anton_paar_nht_en; tests/test_mapping_parser.py checks the
 profile on its own.
 
 These tests use an inline schema, so no semantic-schemas checkout is needed.
-The full chain with the real dataset/nanoindentation/PMDCo schema and its
+The full chain with the real characterization/nanoindentation/PMDCo schema and its
 SHACL shapes belongs in semantic-schemas, tests/test_transformer_shacl.py.
 """
 import shutil
@@ -81,11 +81,11 @@ def test_indent_index_from_file_name(tmp_path):
     shutil.copy(FIXTURE, f)
     sj = AntonPaarNHTIndentParser().parse(f).simplified_json
     assert sj["indent_index"] == 7
-    assert sj["dataset_name"] == "Indent #007"
+    assert sj["test_name"] == "Indent #007"
 
 
 def test_parser_emits_columns_in_csvw_column_model(parsed):
-    """dataset/nanoindentation/PMDCo >= 0.2.0 writes the columns from this list."""
+    """characterization/nanoindentation/PMDCo writes the columns from this list."""
     cols = {c["name"]: c for c in parsed.simplified_json["columns"]}
     assert list(cols) == COLUMNS
     assert cols["Fn"] == {
@@ -112,11 +112,11 @@ def test_own_profile(tmp_path):
 
 
 # Inline schema whose transform writes the column nodes itself, as
-# dataset/nanoindentation/PMDCo does.  The Transformer detects them and adds
+# characterization/nanoindentation/PMDCo does.  The Transformer detects them and adds
 # no table or columns of its own (see "Who writes the column descriptions" in
 # docs/2_adding-a-parser.md).
 _TRANSFORM = """{
-  "id": "indent-1", "type": ["Dataset", "Table"], "label": dataset_name,
+  "id": "indent-1", "type": ["Dataset", "Table"], "label": test_name,
   "timeseries_column": [$map(columns, function($c, $i) {
     {"id": "indent-1-col-" & $string($i), "type": ["Column"], "col_name": $c.name}
   })]

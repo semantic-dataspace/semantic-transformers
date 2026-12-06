@@ -5,7 +5,7 @@ Reads an Anton Paar NHT individual indent file (TXT export) and produces a
 
 | Parser | Input | Target schema |
 |---|---|---|
-| `AntonPaarNHTIndentParser` | One individual indent file | `dataset/nanoindentation/PMDCo` |
+| `AntonPaarNHTIndentParser` | One individual indent file | `characterization/nanoindentation/PMDCo` |
 
 A parser for a whole session (a folder of indent files or a combined session
 file, for `characterization/nanoindentation/PMDCo`) will be added together
@@ -15,7 +15,7 @@ with that schema.
 
 | Parser | Schema | Version | Tested |
 |---|---|---|---|
-| `AntonPaarNHTIndentParser` | `dataset/nanoindentation/PMDCo` | **0.2.0** | 2026-12-05 |
+| `AntonPaarNHTIndentParser` | `characterization/nanoindentation/PMDCo` | **0.1.0** | 2026-12-05 |
 
 Update the version and date here whenever you re-test against a newer schema release.
 For the full compatibility history see [CHANGELOG.md](CHANGELOG.md).
@@ -68,9 +68,9 @@ also translates these would need changes there too.
 
 | Exported value | Simplified JSON field | Notes |
 |---|---|---|
-| `#NNN` in the file name | `indent_index`, `dataset_name` | `dataset_name` is `Indent #NNN`; can be overridden in `Transformer.run()` |
+| `#NNN` in the file name | `indent_index`, `test_name` | `test_name` is `Indent #NNN`; can be overridden in `Transformer.run()` |
 | none | `format` | always `Anton Paar NHT TXT` |
-| `Date:` and `Time:` | `timestamp` | `DD.MM.YYYY HH:MM:SS` → ISO 8601 |
+| `Date:` and `Time:` | `test_date` | `DD.MM.YYYY HH:MM:SS` → ISO 8601 |
 | `X position`, `Y position` | `x_position`, `y_position` | mm; not written to RDF (see Known limitations) |
 | Warning lines (`hc out of …`, `Warning …`) | `analysis_warnings` | joined with line breaks |
 | `HIT`, `EIT`, `E*`, `Er`, `HVIT`, `Fmax`, `hmax`, `S`, `hc`, `hr`, `hp`, `Ap`, `Welast`, `Wplast`, `Wtotal`, `nIT`, `RIT`, `m`, `Epsilon`, `R2` | `results[]` (`name`, `value`, `unit`) | only results present in the file; names and units see the next section |
@@ -81,7 +81,7 @@ also translates these would need changes there too.
 ## Result names and units
 
 Result names follow ISO 14577 and match the result classes of the DSMS
-nanoindentation vocabulary used by `dataset/nanoindentation/PMDCo`:
+nanoindentation vocabulary used by `characterization/nanoindentation/PMDCo`:
 
 | Exported | Result name | Meaning |
 |---|---|---|
@@ -111,8 +111,8 @@ classes come from the EMMO nanoindentation domain
 
 The DataFrame keeps the file's column names. The indent parser writes these
 descriptions into `simplified_json["columns"]`; the
-`dataset/nanoindentation/PMDCo` transform turns them into the CSVW column
-model, and the `Transformer` adds no column descriptions of its own (see
+`characterization/nanoindentation/PMDCo` transform turns them into the CSVW
+column model of the indentation's load-displacement dataset, and the `Transformer` adds no column descriptions of its own (see
 [Who writes the column descriptions](../../../../../../docs/2_adding-a-parser.md#who-writes-the-column-descriptions)).
 
 ## Quick start
@@ -126,7 +126,7 @@ from semantic_transformers.parsers.characterization.nanoindentation.anton_paar_n
 
 transformer = Transformer(
     parser          = AntonPaarNHTIndentParser(),
-    semantic_schema = Path("semantic-schemas/schemas/dataset/nanoindentation/PMDCo/"),
+    semantic_schema = Path("semantic-schemas/schemas/characterization/nanoindentation/PMDCo/"),
 )
 result = transformer.run(
     "Indent #001.TXT",
@@ -143,5 +143,5 @@ schema field.
 ## Known limitations
 
 - **Stage position.** `x_position` and `y_position` are emitted but not
-  written to RDF by `dataset/nanoindentation/PMDCo` 0.2.0 (no agreed PMDCo
-  pattern yet).
+  written to RDF by `characterization/nanoindentation/PMDCo` 0.1.0 (no agreed
+  PMDCo pattern yet).

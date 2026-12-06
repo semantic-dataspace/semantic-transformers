@@ -223,7 +223,7 @@ DataFrame. Exactly one of two places writes these descriptions, and the
 
 | The schema's transform... | Written by | Pattern | Example schemas |
 |---|---|---|---|
-| writes column nodes itself | the transform | defined by the schema; for new schemas the CSVW table schema (`csvw:tableSchema` → `csvw:Schema` → `csvw:column` → `csvw:Column`, with `qudt:hasUnit` and `obo:IAO_0000136` is about) | `dataset/timeseries/CSVW` and every schema extending it (e.g. `dataset/nanoindentation/PMDCo`) |
+| writes column nodes itself | the transform | defined by the schema; for new schemas the CSVW table schema (`csvw:tableSchema` → `csvw:Schema` → `csvw:column` → `csvw:Column`, with `qudt:hasUnit` and `obo:IAO_0000136` is about) | `dataset/timeseries/CSVW`, every schema extending it, and measurement schemas that include it (e.g. `characterization/nanoindentation/PMDCo`) |
 | writes no column nodes | the `Transformer`, after the transform, from `column_iris` and `column_units` | the schema's `timeseries_pattern` block, or the default (`csvw:Table` + `csvw:Column`, unit via `obo:IAO_0000039`) | `characterization/tensile-test/*` |
 
 The rule: if the transform output already contains a node typed with the

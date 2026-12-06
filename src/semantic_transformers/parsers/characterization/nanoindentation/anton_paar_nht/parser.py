@@ -19,7 +19,7 @@ Parser classes
 --------------
 AntonPaarNHTIndentParser
     Implements the semantic_transformers Parser protocol for ONE individual TXT file.
-    Produces a ParseResult matching the dataset/nanoindentation/PMDCo simplified schema.
+    Produces a ParseResult matching the characterization/nanoindentation/PMDCo simplified schema.
     Supply specimen_iri as an override to Transformer.run().
     The table is read by MappingParser with the built-in mapping profile
     nanoindentation/anton_paar_nht_en, which also describes the columns.
@@ -228,7 +228,7 @@ def parse_individual_file(path: Path) -> tuple[NanoindentationSession, Indentati
 # Parser protocol implementations
 # ---------------------------------------------------------------------------
 
-# Unit spellings in the export -> unit codes of dataset/nanoindentation/PMDCo.
+# Unit spellings in the export -> unit codes of characterization/nanoindentation/PMDCo.
 _UNIT_CODES = {
     "GPa": "GPa", "MPa": "MPa", "mN": "mN", "um": "um", "nm": "nm",
     "um2": "um2", "nm2": "nm2", "mN/um": "mN/um", "uJ": "uJ", "nJ": "nJ",
@@ -248,7 +248,7 @@ def _unit_code(unit: str) -> str:
 
 
 def _result_entries(result: IndentationResult) -> list[dict]:
-    """Results of one indent, named as in dataset/nanoindentation/PMDCo.
+    """Results of one indent, named as in characterization/nanoindentation/PMDCo.
 
     Names follow ISO 14577. The unit is taken from the file; the unit given
     here is used only when the file has none.
@@ -288,7 +288,7 @@ def _result_entries(result: IndentationResult) -> list[dict]:
 class AntonPaarNHTIndentParser:
     """
     Parser for a single Anton Paar NHT TXT file (one indentation).
-    Produces ParseResult matching dataset/nanoindentation/PMDCo simplified schema.
+    Produces ParseResult matching characterization/nanoindentation/PMDCo simplified schema.
 
     The load-displacement table is read by MappingParser with a mapping
     profile (default: the built-in ``nanoindentation/anton_paar_nht_en``),
@@ -297,7 +297,7 @@ class AntonPaarNHTIndentParser:
 
     Supply specimen_iri as an override to Transformer.run(); the parent
     experiment is linked as a DSMS linked k-item, not as a schema field.
-    dataset_name defaults to "Indent #NNN" and can also be overridden.
+    test_name defaults to "Indent #NNN" and can also be overridden.
 
     Parameters
     ----------
@@ -314,12 +314,12 @@ class AntonPaarNHTIndentParser:
         _session, result = parse_individual_file(path)
 
         simplified: dict = {
-            "dataset_name": f"Indent #{result.index:03d}",
+            "test_name":    f"Indent #{result.index:03d}",
             "indent_index": result.index,
             "format":       "Anton Paar NHT TXT",
         }
         if result.timestamp:
-            simplified["timestamp"] = result.timestamp.isoformat()
+            simplified["test_date"] = result.timestamp.isoformat()
         if result.x_pos is not None:
             simplified["x_position"] = result.x_pos
         if result.y_pos is not None:
@@ -331,7 +331,7 @@ class AntonPaarNHTIndentParser:
             simplified["results"] = entries
 
         # The table and its column descriptions come from the mapping profile.
-        # dataset/nanoindentation/PMDCo >= 0.2.0 writes the descriptions from
+        # characterization/nanoindentation/PMDCo writes the descriptions from
         # simplified["columns"] in its own transform.
         table = self.table_parser.parse(path)
         if table.simplified_json.get("columns"):
