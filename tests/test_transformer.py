@@ -285,3 +285,15 @@ def test_semantic_schema_url_falls_back_to_yaml_on_404(monkeypatch, mock_extract
         semantic_schema="https://github.com/org/repo/tree/old-tag/schemas/x/Y/",
     )
     assert t._base == "https://example.org/"
+
+
+def test_default_graph_on_old_and_new_rdflib():
+    from semantic_transformers.transformer import _default_graph
+
+    g = rdflib.Dataset()
+    assert _default_graph(g) is g.default_graph
+
+    class OldDataset:  # rdflib < 7.1: only default_context
+        default_context = object()
+
+    assert _default_graph(OldDataset()) is OldDataset.default_context

@@ -66,6 +66,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (SemVer 0.x pre-release convention), and `characterization/tensile-test/PMDCo`
   added as a second compatible schema alongside TTO.
 
+### Fixed
+
+- `Transformer` and `QuickMapper` get the default graph of an
+  `rdflib.Dataset` through one helper that works with every rdflib
+  version: `default_graph` on rdflib 7.1 and newer, `default_context` on
+  older versions (where `default_graph` does not exist; on newer versions
+  `default_context` is deprecated).
+
 ## [0.4.0] - 2026-04-24
 
 ### Added

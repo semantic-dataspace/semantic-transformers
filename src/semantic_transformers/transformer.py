@@ -86,6 +86,18 @@ _OOLD_SCHEMA_GENERATED_REL = "specs/schema.oold.generated.json"
 _INPUT_SCHEMA_REL         = "specs/schema.simplified.json"
 
 
+def _default_graph(g: rdflib.Dataset) -> rdflib.Graph:
+    """Default graph of a Dataset, for every supported rdflib version.
+
+    rdflib 7.1 renamed ``Dataset.default_context`` to ``default_graph`` and
+    deprecated the old name; rdflib 7.0 and older only have
+    ``default_context``.
+    """
+    if hasattr(g, "default_graph"):
+        return g.default_graph
+    return g.default_context
+
+
 def _read_text(source: str | Path) -> str:
     """Read text from a local file path or an HTTP(S) URL."""
     s = str(source)
@@ -461,7 +473,7 @@ class Transformer:
                 obo:IAO_0000039 <unit_iri> .        # when a unit applies
         """
         p   = self._timeseries_pattern
-        ctx = g.default_context
+        ctx = _default_graph(g)
 
         container_type  = rdflib.URIRef(p["container_type"])
         col_pred        = rdflib.URIRef(p["column_predicate"])
