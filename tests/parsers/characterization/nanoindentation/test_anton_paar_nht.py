@@ -20,6 +20,7 @@ import rdflib
 from semantic_transformers import Transformer
 from semantic_transformers.parsers.characterization.nanoindentation.anton_paar_nht import (
     AntonPaarNHTIndentParser,
+    parse_individual_file,
 )
 
 DATA = Path(__file__).resolve().parents[3] / "data"
@@ -42,6 +43,17 @@ def test_parser_reads_header_results_and_table(parsed):
     assert {r["name"] for r in parsed.simplified_json["results"]} >= {
         "Hardness HIT", "Maximum Force Fmax",
     }
+
+
+def test_settings_from_header_block():
+    session, result = parse_individual_file(FIXTURE)
+    assert session.instrument_sn == "01-00000"
+    assert session.control_mode == "Constant strain rate loading"
+    assert session.max_depth == 2000.0
+    assert session.acquisition_rate == 10.0
+    assert session.date == "2026-02-26"
+    assert session.indentations == [result]
+    assert (result.x_pos, result.y_pos, result.z_pos) == (0.0, 0.0, 1.234)
 
 
 def test_indent_index_from_file_name(tmp_path):

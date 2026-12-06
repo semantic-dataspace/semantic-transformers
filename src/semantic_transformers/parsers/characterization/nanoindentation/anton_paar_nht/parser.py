@@ -123,7 +123,7 @@ _RE_KV = re.compile(
 )
 _RE_XYZ      = re.compile(r"^\s*([XYZ]) position:\s*([\d,\.]+)\s*mm", re.IGNORECASE | re.MULTILINE)
 _RE_DATETIME = re.compile(r"Date:\s*(\d{2}\.\d{2}\.\d{4})\s*\nTime:\s*(\d{2}:\d{2}:\d{2})")
-_RE_SERIAL   = re.compile(r"NHT\s+S/N:\s*(\d+)")
+_RE_SERIAL   = re.compile(r"NHT\s+S/N:\s*(\S+)")
 _RE_ACQ_RATE = re.compile(r"Acquisition rate\s*:\s*([\d,\.]+)\s*\[Hz\]")
 _RE_CONTROL  = re.compile(r"(Constant strain rate loading|Depth-controlled|Load-controlled|Oscillating)", re.IGNORECASE)
 _RE_MAX_DEPTH    = re.compile(r"Max depth\s*:\s*([\d,\.]+)\s*\S*m", re.IGNORECASE)
@@ -134,6 +134,7 @@ _RE_METHOD   = re.compile(r"Method\s*:\s*(.+)")
 _RE_UNLOAD_FIT = re.compile(r"Unload Fit\s*\[([^\]]+)\]")
 _RE_WARNING  = re.compile(r"^\s*(hc out of|warning|caution|calibrat)", re.IGNORECASE)
 _RE_POISSON  = re.compile(r"Poisson'?s ratio.*?=\s*([\d,\.]+)")
+_RE_RIT      = re.compile(r"RIT\s+[\d,\.]+/[\d,\.]+/[\d,\.]+\s*=\s*(-?[\d,\.]+)")
 
 _KEY_MAP = {
     "HIT": "hit", "EIT": "eit", "E*": "e_star", "Er": "er", "HVIT": "hvit",
@@ -143,15 +144,42 @@ _KEY_MAP = {
 }
 
 
-def _parse_individual_block(text: str, index: int) -> IndentationResult:
-    result = IndentationResult(index=index)
-    warnings: list[str] = []
+def _search_float(pattern: re.Pattern, text: str) -> float | None:
+    m = pattern.search(text)
+    return _parse_eu_float(m.group(1)) if m else None
 
-    for m in _RE_XYZ.finditer(text):
-        axis, val = m.group(1).upper(), _parse_eu_float(m.group(2))
-        if axis == "X":   result.x_pos = val
-        elif axis == "Y": result.y_pos = val
-        elif axis == "Z": result.z_pos = val
+
+def _search_str(pattern: re.Pattern, text: str) -> str | None:
+    m = pattern.search(text)
+    return m.group(1).strip() if m else None
+
+
+def _parse_settings(text: str) -> NanoindentationSession:
+    """Read the instrument and test settings from the header block."""
+    return NanoindentationSession(
+        instrument_sn=_search_str(_RE_SERIAL, text),
+        control_mode=_search_str(_RE_CONTROL, text),
+        max_depth=_search_float(_RE_MAX_DEPTH, text),
+        min_depth=_search_float(_RE_MIN_DEPTH, text),
+        loading_rate=_search_float(_RE_LOADING_RATE, text),
+        hold_time=_search_float(_RE_PAUSE, text),
+        acquisition_rate=_search_float(_RE_ACQ_RATE, text),
+        analysis_method=_search_str(_RE_METHOD, text),
+        unload_fit_range=_search_str(_RE_UNLOAD_FIT, text),
+        poisson_ratio=_search_float(_RE_POISSON, text),
+    )
+
+
+def _parse_individual_block(text: str, index: int) -> IndentationResult:
+    """Read the stage position, time stamp, results and warnings of one indent."""
+    result = IndentationResult(index=index)
+
+    positions = {
+        m.group(1).upper(): _parse_eu_float(m.group(2)) for m in _RE_XYZ.finditer(text)
+    }
+    result.x_pos = positions.get("X")
+    result.y_pos = positions.get("Y")
+    result.z_pos = positions.get("Z")
 
     m = _RE_DATETIME.search(text)
     if m:
@@ -160,35 +188,6 @@ def _parse_individual_block(text: str, index: int) -> IndentationResult:
         except ValueError:
             pass
 
-    m = _RE_SERIAL.search(text)
-    if m:
-        setattr(result, "_instrument_sn", m.group(1).strip())  # keep as string
-
-    for pattern, attr in [
-        (_RE_MAX_DEPTH,    "_max_depth"),
-        (_RE_MIN_DEPTH,    "_min_depth"),
-        (_RE_LOADING_RATE, "_loading_rate"),
-        (_RE_PAUSE,        "_hold_time"),
-    ]:
-        m = pattern.search(text)
-        if m:
-            setattr(result, attr, _parse_eu_float(m.group(1)))
-
-    m = _RE_ACQ_RATE.search(text)
-    if m: setattr(result, "_acquisition_rate", _parse_eu_float(m.group(1)))
-
-    m = _RE_CONTROL.search(text)
-    if m: setattr(result, "_control_mode", m.group(1))
-
-    m = _RE_METHOD.search(text)
-    if m: setattr(result, "_analysis_method", m.group(1).strip())
-
-    m = _RE_UNLOAD_FIT.search(text)
-    if m: setattr(result, "_unload_fit_range", m.group(1).strip())
-
-    m = _RE_POISSON.search(text)
-    if m: setattr(result, "poisson_ratio", _parse_eu_float(m.group(1)))
-
     for line in text.splitlines():
         m = _RE_KV.match(line)
         if m:
@@ -196,14 +195,12 @@ def _parse_individual_block(text: str, index: int) -> IndentationResult:
             if key in _KEY_MAP:
                 setattr(result, _KEY_MAP[key], _parse_eu_float(m.group("value")))
 
-        rit_m = re.search(r"RIT\s+[\d,\.]+/[\d,\.]+/[\d,\.]+\s*=\s*(-?[\d,\.]+)", line)
+        rit_m = _RE_RIT.search(line)
         if rit_m:
             result.rit = _parse_eu_float(rit_m.group(1))
 
         if _RE_WARNING.match(line) and (w := line.strip()):
-            warnings.append(w)
-
-    result.warnings = warnings
+            result.warnings.append(w)
 
     return result
 
@@ -213,24 +210,14 @@ def _parse_individual_block(text: str, index: int) -> IndentationResult:
 # ---------------------------------------------------------------------------
 
 def parse_individual_file(path: Path) -> tuple[NanoindentationSession, IndentationResult]:
+    """Parse one individual indent file into its settings and its result."""
     text = _read_text(path)
     m = re.search(r"#\s*(\d+)\.TXT$", path.name, re.IGNORECASE)
     index = int(m.group(1)) if m else 1
     result = _parse_individual_block(text, index)
-    session = NanoindentationSession(
-        instrument_sn=getattr(result, "_instrument_sn", None),
-        control_mode=getattr(result, "_control_mode", None),
-        max_depth=getattr(result, "_max_depth", None),
-        min_depth=getattr(result, "_min_depth", None),
-        loading_rate=getattr(result, "_loading_rate", None),
-        hold_time=getattr(result, "_hold_time", None),
-        acquisition_rate=getattr(result, "_acquisition_rate", None),
-        analysis_method=getattr(result, "_analysis_method", None),
-        unload_fit_range=getattr(result, "_unload_fit_range", None),
-        poisson_ratio=getattr(result, "poisson_ratio", None),
-        date=result.timestamp.date().isoformat() if result.timestamp else None,
-        indentations=[result],
-    )
+    session = _parse_settings(text)
+    session.date = result.timestamp.date().isoformat() if result.timestamp else None
+    session.indentations = [result]
     return session, result
 
 
