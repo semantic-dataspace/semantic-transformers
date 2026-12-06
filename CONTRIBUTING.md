@@ -222,6 +222,20 @@ This project follows [Semantic Versioning](https://semver.org/):
 
 Update version in `pyproject.toml` and document it in `CHANGELOG.md`.
 
+### Releasing
+
+1. On a branch `release/vX.Y.Z`: set the version in `pyproject.toml` and rename
+   `[Unreleased]` in `CHANGELOG.md` to `[X.Y.Z] - YYYY-MM-DD`. Pushing the branch
+   builds the package as a check.
+2. Open a pull request into `main` and merge it.
+3. Tag the merge commit and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`.
+
+The tag runs the release workflow: it publishes the package to PyPI and creates
+the GitHub release, with the `CHANGELOG.md` section of the version followed by
+the merged pull requests as notes, and the built files attached. Without a
+`CHANGELOG.md` section for the version, the workflow stops before publishing.
+
 ---
 
 ## Questions?
